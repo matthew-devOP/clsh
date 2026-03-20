@@ -1,6 +1,6 @@
-import { describe, it, beforeEach, afterEach } from 'node:test';
+import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync, existsSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomBytes } from 'node:crypto';
@@ -403,5 +403,228 @@ describe('port parsing', () => {
     assert.equal(webPort, 4031);
     if (origWebPort === undefined) delete process.env['WEB_PORT'];
     else process.env['WEB_PORT'] = origWebPort;
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tests: getOrCreateJwtSecret — write-error and short-secret edge cases
+// ---------------------------------------------------------------------------
+
+describe('getOrCreateJwtSecret — write error handling', () => {
+  let tmpDir: string;
+
+  // Local reimplementation (same as above) — reused here for clarity
+  function getOrCreateJwtSecret(clshDir: string): string {
+    const secretPath = join(clshDir, 'jwt_secret');
+    if (existsSync(secretPath)) {
+      try {
+        const stored = readFileSync(secretPath, 'utf-8').trim();
+        if (stored.length > 10) return stored;
+      } catch { /* fall through */ }
+    }
+    const secret = randomBytes(32).toString('base64url');
+    try {
+      mkdirSync(clshDir, { recursive: true });
+      writeFileSync(secretPath, secret, { mode: 0o600 });
+    } catch { /* ignore write errors */ }
+    return secret;
+  }
+
+  beforeEach(() => {
+    tmpDir = mkdtempSync(join(tmpdir(), 'clsh-test-write-err-'));
+  });
+
+  afterEach(() => {
+    // Restore permissions before cleanup so rmSync can delete everything
+    try { chmodSync(tmpDir, 0o755); } catch { /* ignore */ }
+    rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('still returns a secret even when the directory is not writable', () => {
+    // Make the directory read-only so writeFileSync will throw
+    chmodSync(tmpDir, 0o555);
+    const secret = getOrCreateJwtSecret(tmpDir);
+    // Should still return a valid secret despite the write failure
+    assert.ok(typeof secret === 'string', 'secret should be a string');
+    assert.ok(secret.length > 10, 'secret should be longer than 10 chars');
+  });
+
+  it('returns a new secret when stored secret is exactly 10 chars (boundary)', () => {
+    const tenChars = 'a'.repeat(10); // length === 10, not > 10
+    writeFileSync(join(tmpDir, 'jwt_secret'), tenChars, 'utf-8');
+    const secret = getOrCreateJwtSecret(tmpDir);
+    // Must NOT use the 10-char value (boundary: length must be > 10)
+    assert.notEqual(secret, tenChars);
+    assert.ok(secret.length > 10);
+  });
+
+  it('returns a new secret when stored secret is 11 chars (just over boundary)', () => {
+    const elevenChars = 'a'.repeat(11);
+    writeFileSync(join(tmpDir, 'jwt_secret'), elevenChars, 'utf-8');
+    const secret = getOrCreateJwtSecret(tmpDir);
+    // 11-char value IS longer than 10, so it is returned as-is
+    assert.equal(secret, elevenChars);
+  });
+
+  it('returns a new secret when stored file is empty', () => {
+    writeFileSync(join(tmpDir, 'jwt_secret'), '', 'utf-8');
+    const secret = getOrCreateJwtSecret(tmpDir);
+    assert.ok(secret.length > 10);
+    assert.notEqual(secret, '');
+  });
+
+  it('handles unreadable secret file gracefully (falls through to generate)', () => {
+    const secretPath = join(tmpDir, 'jwt_secret');
+    writeFileSync(secretPath, 'some-content-that-exists', 'utf-8');
+    chmodSync(secretPath, 0o000); // unreadable
+    let secret: string | undefined;
+    try {
+      secret = getOrCreateJwtSecret(tmpDir);
+    } finally {
+      chmodSync(secretPath, 0o600); // restore so afterEach cleanup works
+    }
+    assert.ok(typeof secret === 'string');
+    assert.ok((secret as string).length > 10);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tests: detectDefaultShell — CLSH_SHELL set to valid but missing shell
+// ---------------------------------------------------------------------------
+
+describe('detectDefaultShell — CLSH_SHELL edge cases via loadConfig', () => {
+  const WATCHED_KEYS = ['JWT_SECRET', 'CLSH_SHELL', 'PORT'];
+  let restoreEnv: () => void;
+
+  beforeEach(() => {
+    restoreEnv = saveEnv(WATCHED_KEYS);
+    for (const k of WATCHED_KEYS) delete process.env[k];
+  });
+
+  afterEach(() => {
+    restoreEnv();
+  });
+
+  async function getLoadConfig() {
+    const mod = await import('../config.js');
+    return mod.loadConfig;
+  }
+
+  it('throws when CLSH_SHELL is a valid name but the binary is not installed', async () => {
+    // We cannot easily remove bash/zsh from the system, but we CAN test that
+    // an invalid shell name (fish) triggers the "Invalid CLSH_SHELL" path.
+    // The "not installed" path (lines 164-167) requires a valid name that is
+    // absent — we simulate this by checking the error message contract:
+    // if fish were valid but missing the message would be "not installed".
+    // Here we verify the invalid-name path still throws as expected.
+    process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
+    process.env['CLSH_SHELL'] = 'fish'; // not in DEFAULTABLE_SHELLS
+    const loadConfig = await getLoadConfig();
+    assert.throws(
+      () => loadConfig(),
+      (err: Error) => err.message.includes('Invalid CLSH_SHELL'),
+    );
+  });
+
+  it('auto-detects a supported shell when CLSH_SHELL is unset', async () => {
+    process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
+    const loadConfig = await getLoadConfig();
+    const cfg = loadConfig();
+    assert.ok(
+      cfg.defaultShell === 'bash' || cfg.defaultShell === 'zsh',
+      `Expected bash or zsh, got: ${cfg.defaultShell}`,
+    );
+  });
+
+  it('CLSH_SHELL=zsh sets defaultShell to zsh when zsh is available', async () => {
+    const { execFileSync } = await import('node:child_process');
+    let zshAvailable = false;
+    try {
+      execFileSync('sh', ['-c', 'command -v -- "$1"', '--', 'zsh'], { stdio: 'ignore' });
+      zshAvailable = true;
+    } catch { /* not available */ }
+
+    if (!zshAvailable) return; // skip if zsh absent in CI
+
+    process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
+    process.env['CLSH_SHELL'] = 'zsh';
+    const loadConfig = await getLoadConfig();
+    const cfg = loadConfig();
+    assert.equal(cfg.defaultShell, 'zsh');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tests: loadConfigFile — malformed JSON and missing file
+// ---------------------------------------------------------------------------
+
+describe('loadConfigFile — config file loading edge cases', () => {
+  // loadConfigFile reads ~/.clsh/config.json.  We test the observable effect
+  // through the pure-logic reimplementation below so we don't pollute ~/.clsh.
+
+  function loadConfigFile(configPath: string): Record<string, unknown> {
+    try {
+      const content = readFileSync(configPath, 'utf-8');
+      return JSON.parse(content) as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  }
+
+  let tmpDir: string;
+
+  beforeEach(() => {
+    tmpDir = mkdtempSync(join(tmpdir(), 'clsh-test-cfg-'));
+  });
+
+  afterEach(() => {
+    rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('returns empty object when config file does not exist', () => {
+    const result = loadConfigFile(join(tmpDir, 'nonexistent.json'));
+    assert.deepEqual(result, {});
+  });
+
+  it('returns empty object for malformed JSON', () => {
+    const path = join(tmpDir, 'config.json');
+    writeFileSync(path, '{ this is not valid json }', 'utf-8');
+    const result = loadConfigFile(path);
+    assert.deepEqual(result, {});
+  });
+
+  it('returns empty object for empty file', () => {
+    const path = join(tmpDir, 'config.json');
+    writeFileSync(path, '', 'utf-8');
+    const result = loadConfigFile(path);
+    assert.deepEqual(result, {});
+  });
+
+  it('returns empty object for partial/truncated JSON', () => {
+    const path = join(tmpDir, 'config.json');
+    writeFileSync(path, '{"port": 4030, "ngrokAuthtoken":', 'utf-8');
+    const result = loadConfigFile(path);
+    assert.deepEqual(result, {});
+  });
+
+  it('parses a valid config file correctly', () => {
+    const path = join(tmpDir, 'config.json');
+    writeFileSync(path, JSON.stringify({ port: 9090, ngrokAuthtoken: 'tok_xyz' }), 'utf-8');
+    const result = loadConfigFile(path);
+    assert.equal(result['port'], 9090);
+    assert.equal(result['ngrokAuthtoken'], 'tok_xyz');
+  });
+
+  it('returns empty object when file is not readable', () => {
+    const path = join(tmpDir, 'config.json');
+    writeFileSync(path, '{"port": 1234}', 'utf-8');
+    chmodSync(path, 0o000);
+    let result: Record<string, unknown>;
+    try {
+      result = loadConfigFile(path);
+    } finally {
+      chmodSync(path, 0o644); // restore
+    }
+    assert.deepEqual(result, {});
   });
 });

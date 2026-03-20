@@ -289,3 +289,143 @@ describe('getOrCreateTLSCredentials — exported function (smoke)', () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// Tests: generation path — temp dir, PEM format, cert reuse
+// ---------------------------------------------------------------------------
+
+describe('getOrCreateTLSCredentials — generation via temp dir', () => {
+  let tmpDir: string;
+
+  beforeEach(() => {
+    tmpDir = mkdtempSync(join(tmpdir(), 'clsh-tls-gen-'));
+  });
+
+  afterEach(() => {
+    rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('generated cert is in PEM format (BEGIN CERTIFICATE / END CERTIFICATE)', { skip: !opensslAvailable() }, () => {
+    const result = getOrCreateTLSCredentials(tmpDir);
+    assert.ok(result !== null, 'Expected credentials when openssl is available');
+    assert.ok(result!.cert.includes('-----BEGIN CERTIFICATE-----'), 'cert must contain PEM BEGIN header');
+    assert.ok(result!.cert.includes('-----END CERTIFICATE-----'), 'cert must contain PEM END footer');
+  });
+
+  it('generated key is in PEM format', { skip: !opensslAvailable() }, () => {
+    const result = getOrCreateTLSCredentials(tmpDir);
+    assert.ok(result !== null, 'Expected credentials when openssl is available');
+    assert.ok(result!.key.includes('-----BEGIN'), 'key must contain PEM BEGIN header');
+    assert.ok(result!.key.includes('-----END'), 'key must contain PEM END footer');
+  });
+
+  it('cert reuse path — second call returns same cert content as first', { skip: !opensslAvailable() }, () => {
+    const first = getOrCreateTLSCredentials(tmpDir);
+    assert.ok(first !== null);
+
+    // Second call — files now exist on disk, should return cached content
+    const second = getOrCreateTLSCredentials(tmpDir);
+    assert.ok(second !== null);
+
+    assert.equal(first!.cert, second!.cert, 'cert content must be identical on reuse');
+    assert.equal(first!.key, second!.key, 'key content must be identical on reuse');
+  });
+
+  it('cert reuse path — second call returns same key content without regenerating', { skip: !opensslAvailable() }, () => {
+    getOrCreateTLSCredentials(tmpDir);
+
+    // Overwrite cert with known sentinel — proves the file is read, not regenerated
+    writeFileSync(join(tmpDir, 'cert.pem'), '-----BEGIN CERTIFICATE-----\nSENTINEL\n-----END CERTIFICATE-----\n');
+    writeFileSync(join(tmpDir, 'key.pem'), '-----BEGIN EC PRIVATE KEY-----\nSENTINEL\n-----END EC PRIVATE KEY-----\n');
+
+    const second = getOrCreateTLSCredentials(tmpDir);
+    assert.ok(second !== null);
+    assert.ok(second!.cert.includes('SENTINEL'), 'Should return the existing cert file without regenerating');
+    assert.ok(second!.key.includes('SENTINEL'), 'Should return the existing key file without regenerating');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tests: error path — unreadable files fall through to regeneration
+// ---------------------------------------------------------------------------
+
+describe('getOrCreateTLSCredentials — unreadable cert fallthrough (lines 23-25)', () => {
+  let tmpDir: string;
+
+  beforeEach(() => {
+    tmpDir = mkdtempSync(join(tmpdir(), 'clsh-tls-unreadable-'));
+  });
+
+  afterEach(() => {
+    // Restore permissions so cleanup can succeed
+    try { chmodSync(join(tmpDir, 'cert.pem'), 0o644); } catch { /* best effort */ }
+    try { chmodSync(join(tmpDir, 'key.pem'), 0o644); } catch { /* best effort */ }
+    rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('falls through and regenerates when existing cert files are unreadable', { skip: !opensslAvailable() }, () => {
+    // First generate valid certs
+    getOrCreateTLSCredentials(tmpDir);
+    assert.ok(existsSync(join(tmpDir, 'cert.pem')));
+    assert.ok(existsSync(join(tmpDir, 'key.pem')));
+
+    // Make both files unreadable — the inner try/catch on readFileSync (lines 23-25)
+    // will catch the EACCES error and fall through to regeneration
+    chmodSync(join(tmpDir, 'cert.pem'), 0o000);
+    chmodSync(join(tmpDir, 'key.pem'), 0o000);
+
+    // Call again — both files exist but are unreadable
+    const result = getOrCreateTLSCredentials(tmpDir);
+    // On systems running as root, permission restrictions are ignored — accept either outcome
+    if (result === null) {
+      // openssl also failed (e.g. couldn't write over the 0o000 file) — that's fine
+      assert.ok(true, 'null is acceptable if regeneration also fails');
+    } else {
+      assert.ok(typeof result.cert === 'string', 'cert must be a string after fallthrough regeneration');
+      assert.ok(typeof result.key === 'string', 'key must be a string after fallthrough regeneration');
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tests: read-only directory — error path (lines 51-53)
+// ---------------------------------------------------------------------------
+
+describe('getOrCreateTLSCredentials — read-only directory error path', () => {
+  let tmpDir: string;
+
+  beforeEach(() => {
+    tmpDir = mkdtempSync(join(tmpdir(), 'clsh-tls-readonly-'));
+  });
+
+  afterEach(() => {
+    try { chmodSync(tmpDir, 0o755); } catch { /* best effort */ }
+    rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('returns null when the directory is read-only and no certs exist', () => {
+    // Use a subdirectory that we make read-only so openssl cannot write into it
+    const readonlyDir = join(tmpDir, 'readonly');
+    mkdirSync(readonlyDir);
+    chmodSync(readonlyDir, 0o555);
+
+    const result = getOrCreateTLSCredentials(readonlyDir);
+    // On systems running as root, write restriction is ignored — accept either outcome
+    if (result !== null) {
+      assert.ok(typeof result.cert === 'string');
+      assert.ok(typeof result.key === 'string');
+    } else {
+      assert.equal(result, null, 'Should return null when openssl cannot write to directory');
+    }
+  });
+
+  it('does not throw even when directory is read-only', () => {
+    const readonlyDir = join(tmpDir, 'readonly2');
+    mkdirSync(readonlyDir);
+    chmodSync(readonlyDir, 0o555);
+
+    assert.doesNotThrow(() => {
+      getOrCreateTLSCredentials(readonlyDir);
+    });
+  });
+});

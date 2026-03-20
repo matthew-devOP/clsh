@@ -630,4 +630,367 @@ describe('GET /api/auth/lock/state', () => {
     assert.equal(body.credentialId, 'cred-id-xyz');
     assert.equal(body.userId, 'user-id-abc');
   });
+
+  it('returns 401 for an invalid JWT', async () => {
+    const res = await fetch(`${ctx.baseUrl}/api/auth/lock/state`, {
+      headers: { Authorization: 'Bearer not.a.real.jwt' },
+    });
+    assert.equal(res.status, 401);
+  });
+
+  it('returns clientPwdHash when one is stored', async () => {
+    ctx.statements.upsertClientHash.run('abc123hashvalue');
+    const res = await fetch(`${ctx.baseUrl}/api/auth/lock/state`, {
+      headers: { Authorization: `Bearer ${jwt}` },
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json() as { clientPwdHash: string | null };
+    assert.equal(body.clientPwdHash, 'abc123hashvalue');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// POST /api/auth/lock/biometric
+// ---------------------------------------------------------------------------
+describe('POST /api/auth/lock/biometric', () => {
+  let ctx: TestContext;
+  let jwt: string;
+
+  beforeEach(async () => {
+    ctx = makeTestContext();
+    await startTestServer(ctx);
+    jwt = await createSessionJWT({ authMethod: 'bootstrap' }, TEST_CONFIG.jwtSecret);
+  });
+
+  afterEach(async () => {
+    await closeTestServer(ctx);
+  });
+
+  it('returns 401 when no Authorization header is sent', async () => {
+    const res = await fetch(`${ctx.baseUrl}/api/auth/lock/biometric`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credentialId: 'cred-abc', userId: 'user-xyz' }),
+    });
+    assert.equal(res.status, 401);
+  });
+
+  it('returns 401 for an invalid JWT', async () => {
+    const res = await fetch(`${ctx.baseUrl}/api/auth/lock/biometric`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer not.a.valid.jwt',
+      },
+      body: JSON.stringify({ credentialId: 'cred-abc', userId: 'user-xyz' }),
+    });
+    assert.equal(res.status, 401);
+  });
+
+  it('returns 400 when credentialId is missing', async () => {
+    const res = await fetch(`${ctx.baseUrl}/api/auth/lock/biometric`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${jwt}`,
+      },
+      body: JSON.stringify({ userId: 'user-xyz' }),
+    });
+    assert.equal(res.status, 400);
+    const body = await res.json() as { error: string };
+    assert.ok(body.error);
+  });
+
+  it('returns 400 when userId is missing', async () => {
+    const res = await fetch(`${ctx.baseUrl}/api/auth/lock/biometric`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${jwt}`,
+      },
+      body: JSON.stringify({ credentialId: 'cred-abc' }),
+    });
+    assert.equal(res.status, 400);
+    const body = await res.json() as { error: string };
+    assert.ok(body.error);
+  });
+
+  it('returns 400 when body is empty', async () => {
+    const res = await fetch(`${ctx.baseUrl}/api/auth/lock/biometric`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${jwt}`,
+      },
+      body: JSON.stringify({}),
+    });
+    assert.equal(res.status, 400);
+  });
+
+  it('stores biometric credential and returns ok: true', async () => {
+    const res = await fetch(`${ctx.baseUrl}/api/auth/lock/biometric`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${jwt}`,
+      },
+      body: JSON.stringify({ credentialId: 'my-cred-id', userId: 'my-user-id' }),
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json() as { ok: boolean };
+    assert.equal(body.ok, true);
+
+    // Verify stored in DB
+    const stored = ctx.statements.getBiometric.get();
+    assert.ok(stored, 'Biometric row should exist in DB');
+    assert.equal(stored.credential_id, 'my-cred-id');
+    assert.equal(stored.user_id, 'my-user-id');
+  });
+
+  it('overwrites an existing biometric credential (upsert)', async () => {
+    // Store initial credential
+    ctx.statements.upsertBiometric.run('old-cred', 'old-user');
+
+    const res = await fetch(`${ctx.baseUrl}/api/auth/lock/biometric`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${jwt}`,
+      },
+      body: JSON.stringify({ credentialId: 'new-cred', userId: 'new-user' }),
+    });
+    assert.equal(res.status, 200);
+
+    const stored = ctx.statements.getBiometric.get();
+    assert.equal(stored?.credential_id, 'new-cred');
+    assert.equal(stored?.user_id, 'new-user');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// POST /api/auth/lock/client-hash
+// ---------------------------------------------------------------------------
+describe('POST /api/auth/lock/client-hash', () => {
+  let ctx: TestContext;
+  let jwt: string;
+
+  beforeEach(async () => {
+    ctx = makeTestContext();
+    await startTestServer(ctx);
+    jwt = await createSessionJWT({ authMethod: 'bootstrap' }, TEST_CONFIG.jwtSecret);
+  });
+
+  afterEach(async () => {
+    await closeTestServer(ctx);
+  });
+
+  it('returns 401 when no Authorization header is sent', async () => {
+    const res = await fetch(`${ctx.baseUrl}/api/auth/lock/client-hash`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clientHash: 'abc123' }),
+    });
+    assert.equal(res.status, 401);
+  });
+
+  it('returns 401 for an invalid JWT', async () => {
+    const res = await fetch(`${ctx.baseUrl}/api/auth/lock/client-hash`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer not.a.valid.jwt',
+      },
+      body: JSON.stringify({ clientHash: 'abc123' }),
+    });
+    assert.equal(res.status, 401);
+  });
+
+  it('returns 400 when clientHash is missing', async () => {
+    const res = await fetch(`${ctx.baseUrl}/api/auth/lock/client-hash`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${jwt}`,
+      },
+      body: JSON.stringify({}),
+    });
+    assert.equal(res.status, 400);
+    const body = await res.json() as { error: string };
+    assert.ok(body.error);
+  });
+
+  it('stores the client hash and returns ok: true', async () => {
+    const res = await fetch(`${ctx.baseUrl}/api/auth/lock/client-hash`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${jwt}`,
+      },
+      body: JSON.stringify({ clientHash: 'sha256hashofpassword' }),
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json() as { ok: boolean };
+    assert.equal(body.ok, true);
+
+    // Verify stored in DB
+    const stored = ctx.statements.getClientHash.get();
+    assert.ok(stored, 'Client hash row should exist in DB');
+    assert.equal(stored.hash, 'sha256hashofpassword');
+  });
+
+  it('overwrites an existing client hash (upsert)', async () => {
+    ctx.statements.upsertClientHash.run('old-hash');
+
+    const res = await fetch(`${ctx.baseUrl}/api/auth/lock/client-hash`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${jwt}`,
+      },
+      body: JSON.stringify({ clientHash: 'new-hash' }),
+    });
+    assert.equal(res.status, 200);
+
+    const stored = ctx.statements.getClientHash.get();
+    assert.equal(stored?.hash, 'new-hash');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// POST /api/auth/password/setup — stores clientHash when provided
+// ---------------------------------------------------------------------------
+describe('POST /api/auth/password/setup — clientHash', () => {
+  let ctx: TestContext;
+  let jwt: string;
+
+  beforeEach(async () => {
+    ctx = makeTestContext();
+    await startTestServer(ctx);
+    jwt = await createSessionJWT({ authMethod: 'bootstrap' }, TEST_CONFIG.jwtSecret);
+  });
+
+  afterEach(async () => {
+    await closeTestServer(ctx);
+  });
+
+  it('also stores the clientHash when provided alongside password', async () => {
+    const res = await fetch(`${ctx.baseUrl}/api/auth/password/setup`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${jwt}`,
+      },
+      body: JSON.stringify({ password: 'ValidPassword123!', clientHash: 'myhashvalue' }),
+    });
+    assert.equal(res.status, 200);
+
+    const clientHashRow = ctx.statements.getClientHash.get();
+    assert.ok(clientHashRow, 'clientHash should be stored in DB');
+    assert.equal(clientHashRow.hash, 'myhashvalue');
+  });
+
+  it('works without clientHash — stores only the password', async () => {
+    const res = await fetch(`${ctx.baseUrl}/api/auth/password/setup`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${jwt}`,
+      },
+      body: JSON.stringify({ password: 'ValidPassword123!' }),
+    });
+    assert.equal(res.status, 200);
+
+    const passwordRow = ctx.statements.getPassword.get();
+    assert.ok(passwordRow, 'password should be stored');
+    const clientHashRow = ctx.statements.getClientHash.get();
+    assert.equal(clientHashRow, undefined, 'clientHash should NOT be stored when not provided');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// updateAllowedOrigins() — tunnel URL and webPort logic
+// ---------------------------------------------------------------------------
+describe('updateAllowedOrigins()', () => {
+  it('clears existing origins and re-populates for the new port', async () => {
+    // Create a server on an ephemeral port
+    const ctx = makeTestContext();
+    await startTestServer(ctx);
+    const addr = ctx.httpServer.address();
+    assert.ok(addr && typeof addr !== 'string');
+    const port = addr.port;
+
+    // Update with a different port — the old localhost origin should NOT be reflected
+    updateAllowedOrigins(port + 1);
+
+    const res = await fetch(`${ctx.baseUrl}/api/health`, {
+      headers: { Origin: `http://localhost:${port}` },
+    });
+    // The old port is no longer in the allowed set
+    assert.notEqual(
+      res.headers.get('access-control-allow-origin'),
+      `http://localhost:${port}`,
+    );
+
+    // Restore for teardown
+    updateAllowedOrigins(port);
+    await closeTestServer(ctx);
+  });
+
+  it('includes the tunnel origin when a tunnelUrl is supplied', async () => {
+    const ctx = makeTestContext();
+    await startTestServer(ctx);
+    const addr = ctx.httpServer.address();
+    assert.ok(addr && typeof addr !== 'string');
+    const port = addr.port;
+
+    updateAllowedOrigins(port, 'https://my-tunnel.example.com');
+
+    const res = await fetch(`${ctx.baseUrl}/api/health`, {
+      headers: { Origin: 'https://my-tunnel.example.com' },
+    });
+    assert.equal(
+      res.headers.get('access-control-allow-origin'),
+      'https://my-tunnel.example.com',
+    );
+
+    // Restore
+    updateAllowedOrigins(port);
+    await closeTestServer(ctx);
+  });
+
+  it('ignores an invalid tunnelUrl without throwing', async () => {
+    const ctx = makeTestContext();
+    await startTestServer(ctx);
+    const addr = ctx.httpServer.address();
+    assert.ok(addr && typeof addr !== 'string');
+
+    assert.doesNotThrow(() => {
+      updateAllowedOrigins(addr.port, 'not-a-valid-url');
+    });
+
+    await closeTestServer(ctx);
+  });
+
+  it('includes the webPort origin when webPort differs from port', async () => {
+    const ctx = makeTestContext();
+    await startTestServer(ctx);
+    const addr = ctx.httpServer.address();
+    assert.ok(addr && typeof addr !== 'string');
+    const port = addr.port;
+
+    // Use a different webPort (e.g., Vite dev server)
+    const webPort = port + 100;
+    updateAllowedOrigins(port, undefined, webPort);
+
+    const res = await fetch(`${ctx.baseUrl}/api/health`, {
+      headers: { Origin: `http://localhost:${webPort}` },
+    });
+    assert.equal(
+      res.headers.get('access-control-allow-origin'),
+      `http://localhost:${webPort}`,
+    );
+
+    updateAllowedOrigins(port);
+    await closeTestServer(ctx);
+  });
 });

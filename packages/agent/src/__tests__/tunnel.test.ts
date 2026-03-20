@@ -11,7 +11,7 @@
  *  - URL construction in 'local' mode (http vs https based on hasTLS)
  */
 
-import { describe, it, before, after } from 'node:test';
+import { describe, it, before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { networkInterfaces } from 'node:os';
 
@@ -22,6 +22,7 @@ import {
   getTunnelUrl,
   closeTunnel,
   printAccessInfo,
+  startTunnelMonitor,
 } from '../tunnel.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -194,5 +195,225 @@ describe('local IP detection (hostLocalIP helper mirrors getLocalIP)', () => {
     if (ip !== null) {
       assert.ok(!ip.startsWith('127.'), `Expected non-loopback, got: ${ip}`);
     }
+  });
+});
+
+// ── printAccessInfo — stdout content for each method ─────────────────────────
+
+describe('printAccessInfo — stdout output per method', () => {
+  // Capture console.log during each test
+  let logged: string[];
+  let originalLog: typeof console.log;
+
+  beforeEach(() => {
+    logged = [];
+    originalLog = console.log;
+    console.log = (...args: unknown[]) => { logged.push(args.join(' ')); };
+  });
+
+  afterEach(() => {
+    console.log = originalLog;
+  });
+
+  it('prints "remote (ngrok)" label for ngrok method', () => {
+    printAccessInfo('https://abc123.ngrok.io', 'tok-ngrok', 'ngrok');
+    console.log = originalLog; // restore early so we can use assert output
+    const combined = logged.join('\n');
+    assert.ok(combined.includes('remote (ngrok)'), `Expected "remote (ngrok)" in output:\n${combined}`);
+  });
+
+  it('prints "remote (ssh)" label for ssh method', () => {
+    printAccessInfo('https://abc.lhr.life', 'tok-ssh', 'ssh');
+    console.log = originalLog;
+    const combined = logged.join('\n');
+    assert.ok(combined.includes('remote (ssh)'), `Expected "remote (ssh)" in output:\n${combined}`);
+  });
+
+  it('prints "local Wi-Fi only" label for local method', () => {
+    printAccessInfo('http://192.168.1.10:4030', 'tok-local', 'local');
+    console.log = originalLog;
+    const combined = logged.join('\n');
+    assert.ok(combined.includes('local Wi-Fi only'), `Expected "local Wi-Fi only" in output:\n${combined}`);
+  });
+
+  it('prints a warning about same Wi-Fi for local method', () => {
+    printAccessInfo('http://192.168.1.10:4030', 'tok-local', 'local');
+    console.log = originalLog;
+    const combined = logged.join('\n');
+    assert.ok(combined.includes('Local mode'), `Expected "Local mode" warning in output:\n${combined}`);
+  });
+
+  it('does not print Local mode warning for ngrok method', () => {
+    printAccessInfo('https://xyz.ngrok.io', 'tok-ngrok', 'ngrok');
+    console.log = originalLog;
+    const combined = logged.join('\n');
+    assert.ok(!combined.includes('Local mode'), `Did not expect "Local mode" warning for ngrok:\n${combined}`);
+  });
+
+  it('does not print Local mode warning for ssh method', () => {
+    printAccessInfo('https://abc.lhr.life', 'tok-ssh', 'ssh');
+    console.log = originalLog;
+    const combined = logged.join('\n');
+    assert.ok(!combined.includes('Local mode'), `Did not expect "Local mode" warning for ssh:\n${combined}`);
+  });
+
+  it('embeds the bootstrapToken in the printed output', () => {
+    printAccessInfo('http://localhost:4030', 'UNIQUE_TOKEN_XYZ', 'local');
+    console.log = originalLog;
+    const combined = logged.join('\n');
+    // Token appears in the text output (URL or token line)
+    assert.ok(combined.includes('UNIQUE_TOKEN_XYZ'), 'Token must appear in printed output');
+  });
+
+  it('embeds the publicUrl in the printed output', () => {
+    printAccessInfo('https://my-tunnel.ngrok.io', 'tok123', 'ngrok');
+    console.log = originalLog;
+    const combined = logged.join('\n');
+    assert.ok(combined.includes('https://my-tunnel.ngrok.io'), 'Public URL must appear in output');
+  });
+});
+
+// ── getTunnelUrl — before and after createTunnel in detail ───────────────────
+
+describe('getTunnelUrl — state transitions', () => {
+  before(async () => { await closeTunnel(); });
+  after(async () => { await closeTunnel(); });
+
+  it('returns null initially (before any createTunnel call)', async () => {
+    await closeTunnel();
+    assert.equal(getTunnelUrl(), null);
+  });
+
+  it('returns the URL immediately after a local createTunnel', async () => {
+    await closeTunnel();
+    const result = await createTunnel(11111, undefined, undefined, 'local', false);
+    assert.equal(getTunnelUrl(), result.url);
+    assert.ok(result.url.startsWith('http://'));
+    await closeTunnel();
+  });
+
+  it('returns null again after closeTunnel clears the state', async () => {
+    await createTunnel(22222, undefined, undefined, 'local', false);
+    assert.ok(getTunnelUrl() !== null);
+    await closeTunnel();
+    assert.equal(getTunnelUrl(), null);
+  });
+
+  it('reflects the latest createTunnel call when called twice', async () => {
+    await closeTunnel();
+    await createTunnel(33333, undefined, undefined, 'local', false);
+    const second = await createTunnel(44444, undefined, undefined, 'local', true);
+    // Most recent call wins; URL should include port 44444 and use https://
+    const url = getTunnelUrl();
+    assert.equal(url, second.url);
+    assert.ok((url ?? '').includes('44444'), `Expected port 44444 in URL: ${url ?? 'null'}`);
+    await closeTunnel();
+  });
+});
+
+// ── closeTunnel — detailed state cleanup ─────────────────────────────────────
+
+describe('closeTunnel — state cleanup details', () => {
+  after(async () => { await closeTunnel(); });
+
+  it('is idempotent: multiple successive calls do not throw', async () => {
+    await createTunnel(55555, undefined, undefined, 'local', false);
+    await closeTunnel();
+    await closeTunnel(); // second call on already-clean state
+    await closeTunnel(); // third
+  });
+
+  it('resets getTunnelUrl to null after local tunnel', async () => {
+    await createTunnel(66666, undefined, undefined, 'local', false);
+    assert.ok(getTunnelUrl() !== null, 'Sanity: should have a URL before close');
+    await closeTunnel();
+    assert.equal(getTunnelUrl(), null);
+  });
+
+  it('resets getTunnelUrl to null after hasTLS=true local tunnel', async () => {
+    await createTunnel(77777, undefined, undefined, 'local', true);
+    assert.ok((getTunnelUrl() ?? '').startsWith('https://'), 'Sanity: should have https URL');
+    await closeTunnel();
+    assert.equal(getTunnelUrl(), null);
+  });
+});
+
+// ── URL construction — hasTLS flag for all local code paths ──────────────────
+
+describe('URL construction — hasTLS flag', () => {
+  after(async () => { await closeTunnel(); });
+
+  it('local + hasTLS=false produces http:// URL with correct port', async () => {
+    const result = await createTunnel(8001, undefined, undefined, 'local', false);
+    assert.ok(result.url.startsWith('http://'), `Expected http://, got: ${result.url}`);
+    assert.ok(result.url.includes('8001'), `Expected port 8001 in: ${result.url}`);
+    assert.equal(result.method, 'local');
+    await closeTunnel();
+  });
+
+  it('local + hasTLS=true produces https:// URL with correct port', async () => {
+    const result = await createTunnel(8002, undefined, undefined, 'local', true);
+    assert.ok(result.url.startsWith('https://'), `Expected https://, got: ${result.url}`);
+    assert.ok(result.url.includes('8002'), `Expected port 8002 in: ${result.url}`);
+    assert.equal(result.method, 'local');
+    await closeTunnel();
+  });
+
+  it('local URL contains the machine IP or "localhost" as host', async () => {
+    const localIp = hostLocalIP();
+    const result = await createTunnel(8003, undefined, undefined, 'local', false);
+    if (localIp) {
+      assert.ok(result.url.includes(localIp), `Expected IP ${localIp} in ${result.url}`);
+    } else {
+      assert.ok(result.url.includes('localhost'), `Expected "localhost" in ${result.url}`);
+    }
+    await closeTunnel();
+  });
+
+  it('local + hasTLS=undefined defaults to http:// (undefined is falsy)', async () => {
+    const result = await createTunnel(8004, undefined, undefined, 'local', undefined);
+    assert.ok(result.url.startsWith('http://'), `Expected http://, got: ${result.url}`);
+    await closeTunnel();
+  });
+});
+
+// ── startTunnelMonitor — cleanup / return value ───────────────────────────────
+
+describe('startTunnelMonitor — cleanup function', () => {
+  after(async () => { await closeTunnel(); });
+
+  it('returns a function (cleanup/stop callback)', async () => {
+    await createTunnel(9001, undefined, undefined, 'local', false);
+    const stop = startTunnelMonitor((_url, _method) => { /* noop */ });
+    assert.equal(typeof stop, 'function', 'startTunnelMonitor should return a cleanup function');
+    stop(); // stop the interval immediately
+    await closeTunnel();
+  });
+
+  it('cleanup function can be called multiple times without error', async () => {
+    await createTunnel(9002, undefined, undefined, 'local', false);
+    const stop = startTunnelMonitor(() => { /* noop */ });
+    assert.doesNotThrow(() => {
+      stop();
+      stop(); // second call should also be safe (clearInterval is idempotent)
+    });
+    await closeTunnel();
+  });
+
+  it('does not invoke onRecovered immediately (monitor is periodic, not instant)', async () => {
+    await createTunnel(9003, undefined, undefined, 'local', false);
+    let callCount = 0;
+    const stop = startTunnelMonitor(() => { callCount++; });
+    // The callback should not fire synchronously on start
+    assert.equal(callCount, 0, 'onRecovered should not be called at startup');
+    stop();
+    await closeTunnel();
+  });
+
+  it('works when no tunnel is active (does not throw)', () => {
+    // Do NOT create a tunnel — startTunnelMonitor should still work
+    const stop = startTunnelMonitor(() => { /* noop */ });
+    assert.equal(typeof stop, 'function');
+    stop();
   });
 });

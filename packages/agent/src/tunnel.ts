@@ -325,6 +325,7 @@ export async function closeTunnel(): Promise<void> {
     activeSSHProcess.kill();
     activeSSHProcess = null;
   }
+  currentTunnel = null;
   tunnelDead = false;
 }
 

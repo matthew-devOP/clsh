@@ -10,6 +10,9 @@ import {
   ensureTmuxConfig,
   listClshTmuxSessions,
   tmuxSessionExists,
+  killTmuxSession,
+  killAllClshTmuxSessions,
+  capturePaneContent,
 } from '../tmux.js';
 
 // ---------------------------------------------------------------------------
@@ -175,5 +178,81 @@ describe('tmuxSessionExists', () => {
   it('returns false for a clearly non-existent session', () => {
     const result = tmuxSessionExists('clsh-this-session-does-not-exist-00000000');
     assert.equal(result, false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// killTmuxSession
+// ---------------------------------------------------------------------------
+
+describe('killTmuxSession', () => {
+  it('does not throw for a non-existent session name', () => {
+    assert.doesNotThrow(() => {
+      killTmuxSession('clsh-nonexistent-kill-target-xyz-99999');
+    });
+  });
+
+  it('does not throw when called multiple times for the same non-existent session', () => {
+    assert.doesNotThrow(() => {
+      killTmuxSession('clsh-nonexistent-xyz-11111');
+      killTmuxSession('clsh-nonexistent-xyz-11111');
+    });
+  });
+
+  it('returns undefined (void)', () => {
+    const result = killTmuxSession('clsh-nonexistent-void-test-22222');
+    assert.equal(result, undefined);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// killAllClshTmuxSessions
+// ---------------------------------------------------------------------------
+
+describe('killAllClshTmuxSessions', () => {
+  it('does not throw when there are no clsh sessions running', () => {
+    assert.doesNotThrow(() => {
+      killAllClshTmuxSessions();
+    });
+  });
+
+  it('returns undefined (void)', () => {
+    const result = killAllClshTmuxSessions();
+    assert.equal(result, undefined);
+  });
+
+  it('is idempotent — calling twice does not throw', () => {
+    assert.doesNotThrow(() => {
+      killAllClshTmuxSessions();
+      killAllClshTmuxSessions();
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// capturePaneContent
+// ---------------------------------------------------------------------------
+
+describe('capturePaneContent', () => {
+  it('returns a string without throwing for a non-existent pane name', () => {
+    const result = capturePaneContent('clsh-nonexistent-pane-xyz-88888');
+    assert.ok(typeof result === 'string', 'capturePaneContent() must return a string');
+  });
+
+  it('returns an empty string when the session/pane does not exist', () => {
+    const result = capturePaneContent('clsh-nonexistent-pane-xyz-77777');
+    assert.equal(result, '', 'Should return empty string for missing pane');
+  });
+
+  it('does not throw for an empty session name', () => {
+    assert.doesNotThrow(() => {
+      capturePaneContent('');
+    });
+  });
+
+  it('returns a string (possibly empty) for any input without throwing', () => {
+    // Passing a totally invalid target — must not throw, must return a string
+    const result = capturePaneContent('clsh-definitely-not-real-session-00000');
+    assert.ok(typeof result === 'string');
   });
 });
