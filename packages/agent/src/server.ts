@@ -284,7 +284,8 @@ function mountAuthRoutes(
 
   // GET /api/auth/password/status — check if password and/or biometric are configured.
   // SECURITY: Only returns booleans — never exposes credentialId or userId.
-  app.get('/api/auth/password/status', (_req, res) => {
+  // Rate-limited to prevent probing.
+  app.get('/api/auth/password/status', authLimiter, (_req, res) => {
     const passwordRow = statements.getPassword.get();
     const biometricRow = statements.getBiometric.get();
     res.json({
