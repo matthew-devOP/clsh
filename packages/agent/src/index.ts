@@ -15,6 +15,7 @@ import { PTYManager } from './pty-manager.js';
 import { createTunnel, printAccessInfo, startTunnelMonitor, registerShutdownHandlers, getTunnelUrl } from './tunnel.js';
 import { isTmuxAvailable, ensureTmuxConfig } from './tmux.js';
 import { checkNetworkPersistence } from './power.js';
+import { getOrCreateTLSCredentials } from './tls.js';
 
 /**
  * Prevents macOS from sleeping while the agent is running.
@@ -95,8 +96,10 @@ export async function main(): Promise<void> {
     console.log('  Session persistence active (tmux control mode)');
   }
 
-  // 5. Create HTTP + WebSocket server
-  const { httpServer, wss } = createAppServer(config, statements);
+  // 5. Create HTTP(S) + WebSocket server
+  // Generate self-signed TLS cert for local Wi-Fi mode (HTTPS even without tunnel)
+  const tlsCredentials = getOrCreateTLSCredentials();
+  const { httpServer, wss } = createAppServer(config, statements, tlsCredentials);
 
   // 6. Set up PTY manager and WebSocket handler
   const ptyManager = new PTYManager({
@@ -126,7 +129,7 @@ export async function main(): Promise<void> {
   // 9. Create tunnel — tries ngrok → SSH (localhost.run) → local network IP
   // If WEB_PORT was explicitly set (dev mode), tunnel to that; otherwise tunnel to the actual agent port
   const tunnelPort = config.webPort !== config.port ? config.webPort : actualPort;
-  const tunnel = await createTunnel(tunnelPort, config.ngrokAuthtoken, config.ngrokStaticDomain, config.tunnelMethod);
+  const tunnel = await createTunnel(tunnelPort, config.ngrokAuthtoken, config.ngrokStaticDomain, config.tunnelMethod, !!tlsCredentials);
 
   // 10. Set allowed origins for CORS and WebSocket origin checks
   updateAllowedOrigins(actualPort, tunnel.url, config.webPort);

@@ -21,6 +21,7 @@ interface TunnelConfig {
   ngrokAuthtoken?: string;
   ngrokStaticDomain?: string;
   forcedMethod?: TunnelMethod;
+  hasTLS?: boolean;
 }
 let savedConfig: TunnelConfig | null = null;
 let currentTunnel: TunnelResult | null = null;
@@ -113,9 +114,10 @@ export async function createTunnel(
   ngrokAuthtoken?: string,
   ngrokStaticDomain?: string,
   forcedMethod?: 'ngrok' | 'ssh' | 'local',
+  hasTLS?: boolean,
 ): Promise<TunnelResult> {
   // Store config for recreation on tunnel death
-  savedConfig = { port, ngrokAuthtoken, ngrokStaticDomain, forcedMethod };
+  savedConfig = { port, ngrokAuthtoken, ngrokStaticDomain, forcedMethod, hasTLS };
   tunnelDead = false;
 
   // 1. ngrok — best reliability, optional free-account token
@@ -141,7 +143,8 @@ export async function createTunnel(
   // 2. localhost.run via SSH (pre-installed on macOS, no account needed)
   if (forcedMethod === 'local') {
     const localIp = getLocalIP();
-    const url = localIp ? `http://${localIp}:${port}` : `http://localhost:${port}`;
+    const proto = hasTLS ? 'https' : 'http';
+    const url = localIp ? `${proto}://${localIp}:${port}` : `${proto}://localhost:${port}`;
     currentTunnel = { url, method: 'local' };
     return currentTunnel;
   }
@@ -155,7 +158,8 @@ export async function createTunnel(
 
   // 3. Local network — works on same Wi-Fi, no internet required
   const localIp = getLocalIP();
-  const url = localIp ? `http://${localIp}:${port}` : `http://localhost:${port}`;
+  const proto = hasTLS ? 'https' : 'http';
+  const url = localIp ? `${proto}://${localIp}:${port}` : `${proto}://localhost:${port}`;
   currentTunnel = { url, method: 'local' };
   return currentTunnel;
 }
@@ -241,6 +245,7 @@ async function recreate(): Promise<TunnelResult | null> {
     savedConfig.ngrokAuthtoken,
     savedConfig.ngrokStaticDomain,
     savedConfig.forcedMethod,
+    savedConfig.hasTLS,
   );
 }
 

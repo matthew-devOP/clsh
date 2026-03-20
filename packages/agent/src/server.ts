@@ -1,6 +1,7 @@
 import express, { type Express } from 'express';
 import { createServer as createNetServer } from 'node:net';
 import { createServer, type Server as HttpServer, type IncomingMessage } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
 import { WebSocketServer } from 'ws';
 import { join, dirname } from 'node:path';
 import { existsSync } from 'node:fs';
@@ -110,6 +111,7 @@ function findWebDist(): string | null {
 export function createAppServer(
   config: AgentConfig,
   statements: DbStatements,
+  tlsCredentials?: { cert: string; key: string } | null,
 ): ServerContext {
   /** Check if a JWT has been revoked by JTI. */
   const isTokenRevoked = (jti: string): boolean => !!statements.isTokenRevoked.get(jti);
@@ -187,7 +189,9 @@ export function createAppServer(
   }
 
   // Create HTTP server
-  const httpServer = createServer(app);
+  const httpServer = tlsCredentials
+    ? createHttpsServer({ cert: tlsCredentials.cert, key: tlsCredentials.key }, app)
+    : createServer(app);
 
   // Create WebSocket server with native ping to detect dead connections.
   // Clients that don't respond to a ping within 30s are terminated.
