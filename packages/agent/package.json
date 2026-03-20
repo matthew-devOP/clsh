@@ -29,7 +29,7 @@
     "build": "tsc",
     "lint": "eslint src/",
     "typecheck": "tsc --noEmit",
-    "test": "echo \"No tests yet\""
+    "test": "tsx --test src/__tests__/*.test.ts"
   },
   "dependencies": {
     "@ngrok/ngrok": "^1.4.0",
