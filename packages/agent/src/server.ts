@@ -262,15 +262,13 @@ function mountAuthRoutes(
   });
 
   // GET /api/auth/password/status — check if password and/or biometric are configured.
-  // Returns credentialId + userId so PWA can attempt WebAuthn without a JWT.
+  // SECURITY: Only returns booleans — never exposes credentialId or userId.
   app.get('/api/auth/password/status', (_req, res) => {
     const passwordRow = statements.getPassword.get();
     const biometricRow = statements.getBiometric.get();
     res.json({
       configured: !!passwordRow,
       biometricConfigured: !!biometricRow,
-      credentialId: biometricRow?.credential_id ?? null,
-      userId: biometricRow?.user_id ?? null,
     });
   });
 
@@ -339,34 +337,11 @@ function mountAuthRoutes(
     }
   });
 
-  // POST /api/auth/biometric — authenticate via Face ID (unauthenticated).
-  // The client does WebAuthn locally; if it succeeds and credentialId matches
-  // the stored one, we issue a JWT. Rate-limited like password login.
-  app.post('/api/auth/biometric', passwordLimiter, async (req, res) => {
-    try {
-      const { credentialId } = req.body as { credentialId?: string };
-      if (!credentialId || typeof credentialId !== 'string') {
-        res.status(400).json({ error: 'Authentication failed' });
-        return;
-      }
-
-      const row = statements.getBiometric.get();
-      if (!row || row.credential_id !== credentialId) {
-        res.status(401).json({ error: 'Authentication failed' });
-        return;
-      }
-
-      const jwt = await createSessionJWT(
-        { authMethod: 'biometric' },
-        config.jwtSecret,
-      );
-
-      res.json({ token: jwt });
-    } catch (err) {
-      console.error('Biometric auth error:', err);
-      res.status(500).json({ error: 'Internal server error' });
-    }
-  });
+  // REMOVED: POST /api/auth/biometric — was vulnerable to credential ID replay.
+  // Biometric (Face ID / Touch ID) is now client-side only (lock screen).
+  // Server-side authentication uses password only.
+  // The biometric credential storage endpoints below remain for lock state
+  // restoration (authenticated, JWT-protected).
 
   // ── Lock state (biometric credential storage + restoration) ──
 

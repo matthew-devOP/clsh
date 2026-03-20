@@ -11,7 +11,6 @@ interface AuthReturn {
   auth: AuthState;
   authenticateWithBootstrap: (token: string) => Promise<boolean>;
   authenticateWithPassword: (password: string) => Promise<boolean>;
-  authenticateWithBiometric: (credentialId: string) => Promise<boolean>;
   logout: () => void;
   /** Called when the WS closes with code 4001 (token expired/backend restarted) */
   handleUnauthorized: () => void;
@@ -166,57 +165,6 @@ export function useAuth(): AuthReturn {
     [],
   );
 
-  const authenticateWithBiometric = useCallback(
-    async (credentialId: string): Promise<boolean> => {
-      setAuth((prev) => ({ ...prev, loading: true, error: null }));
-
-      try {
-        const response = await fetch('/api/auth/biometric', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ credentialId }),
-        });
-
-        if (!response.ok) {
-          const body = (await response.json()) as { error?: string };
-          setAuth((prev) => ({
-            ...prev,
-            loading: false,
-            error: body.error ?? 'Authentication failed',
-          }));
-          return false;
-        }
-
-        const data = (await response.json()) as { token: string };
-
-        setAuth({
-          isAuthenticated: true,
-          token: data.token,
-          loading: false,
-          error: null,
-        });
-
-        try {
-          STORAGE.setItem(SESSION_KEY, data.token);
-        } catch {
-          // Ignore storage errors
-        }
-
-        return true;
-      } catch (err: unknown) {
-        const message =
-          err instanceof Error ? err.message : 'Network error';
-        setAuth((prev) => ({
-          ...prev,
-          loading: false,
-          error: message,
-        }));
-        return false;
-      }
-    },
-    [],
-  );
-
   const logout = useCallback(() => {
     try {
       STORAGE.removeItem(SESSION_KEY);
@@ -254,5 +202,5 @@ export function useAuth(): AuthReturn {
     setAuth(INITIAL_STATE);
   }, []);
 
-  return { auth, authenticateWithBootstrap, authenticateWithPassword, authenticateWithBiometric, logout, handleUnauthorized };
+  return { auth, authenticateWithBootstrap, authenticateWithPassword, logout, handleUnauthorized };
 }
