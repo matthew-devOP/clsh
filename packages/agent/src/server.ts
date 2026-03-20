@@ -117,12 +117,22 @@ export function createAppServer(
   // reads the real client IP from X-Forwarded-For
   app.set('trust proxy', 1);
 
-  // Security headers
-  app.use((_req, res, next) => {
+  // Security headers (dynamic based on transport security)
+  app.use((req, res, next) => {
     res.header('X-Frame-Options', 'DENY');
     res.header('X-Content-Type-Options', 'nosniff');
     res.header('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.header('Content-Security-Policy', "default-src 'self'; connect-src 'self' wss: ws:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:");
+
+    // HSTS only when served over HTTPS (ngrok/SSH tunnel)
+    if (req.secure) {
+      res.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+
+    // CSP: only allow wss: when HTTPS, allow ws: as fallback for local HTTP
+    const connectSrc = req.secure
+      ? "connect-src 'self' wss:"
+      : "connect-src 'self' wss: ws:";
+    res.header('Content-Security-Policy', `default-src 'self'; ${connectSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:`);
     next();
   });
 
