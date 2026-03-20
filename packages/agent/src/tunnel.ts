@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { networkInterfaces } from 'node:os';
+import { networkInterfaces, homedir } from 'node:os';
+import { join } from 'node:path';
 import ngrok from '@ngrok/ngrok';
 // @ts-expect-error -- qrcode-terminal has no type declarations
 import qrcode from 'qrcode-terminal';
@@ -50,11 +51,12 @@ function getLocalIP(): string | null {
  */
 function createSSHTunnel(localPort: number): Promise<string> {
   return new Promise((resolve, reject) => {
+    const knownHostsPath = join(homedir(), '.clsh', 'known_hosts');
     const ssh = spawn('ssh', [
       '-R', `80:localhost:${localPort}`,
       'nokey@localhost.run',
-      '-o', 'StrictHostKeyChecking=no',
-      '-o', 'UserKnownHostsFile=/dev/null',
+      '-o', 'StrictHostKeyChecking=accept-new',
+      '-o', `UserKnownHostsFile=${knownHostsPath}`,
       '-o', 'LogLevel=ERROR',
     ]);
 
