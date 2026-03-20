@@ -18,6 +18,7 @@ import {
 import type { DbStatements } from './db.js';
 import type { AgentConfig } from './config.js';
 import { hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from './password.js';
+import { audit, type AuditStatements } from './audit.js';
 
 export interface ServerContext {
   app: Express;
@@ -112,6 +113,7 @@ export function createAppServer(
   config: AgentConfig,
   statements: DbStatements,
   tlsCredentials?: { cert: string; key: string } | null,
+  auditStatements?: AuditStatements | null,
 ): ServerContext {
   /** Check if a JWT has been revoked by JTI. */
   const isTokenRevoked = (jti: string): boolean => !!statements.isTokenRevoked.get(jti);
@@ -167,7 +169,7 @@ export function createAppServer(
   });
 
   // Auth routes (rate-limited)
-  mountAuthRoutes(app, config, statements, isTokenRevoked);
+  mountAuthRoutes(app, config, statements, isTokenRevoked, auditStatements ?? null);
 
   // Static file serving (web dist)
   const webDistPath = findWebDist();
@@ -230,6 +232,7 @@ function mountAuthRoutes(
   config: AgentConfig,
   statements: DbStatements,
   isTokenRevoked: (jti: string) => boolean,
+  auditStatements: AuditStatements | null,
 ): void {
   // Rate limit auth endpoint (H2): 10 requests per 15 minutes
   const authLimiter = rateLimit({
@@ -252,6 +255,7 @@ function mountAuthRoutes(
 
       const valid = verifyBootstrapToken(statements, token);
       if (!valid) {
+        if (auditStatements) audit(auditStatements, 'auth_bootstrap_fail', req.ip);
         res.status(401).json({ error: 'Invalid or expired bootstrap token' });
         return;
       }
@@ -264,6 +268,7 @@ function mountAuthRoutes(
         config.jwtSecret,
       );
 
+      if (auditStatements) audit(auditStatements, 'auth_bootstrap_success', req.ip);
       res.json({ token: jwt });
     } catch (err) {
       console.error('Bootstrap auth error:', err);
@@ -343,6 +348,7 @@ function mountAuthRoutes(
 
       const row = statements.getPassword.get();
       if (!row || !verifyPassword(password, row.hash)) {
+        if (auditStatements) audit(auditStatements, 'auth_password_fail', req.ip);
         res.status(401).json({ error: 'Invalid password' });
         return;
       }
@@ -352,6 +358,7 @@ function mountAuthRoutes(
         config.jwtSecret,
       );
 
+      if (auditStatements) audit(auditStatements, 'auth_password_success', req.ip);
       res.json({ token: jwt });
     } catch (err) {
       console.error('Password auth error:', err);
@@ -473,6 +480,7 @@ function mountAuthRoutes(
         statements.revokeToken.run(payload.jti);
       }
 
+      if (auditStatements) audit(auditStatements, 'logout', req.ip);
       res.json({ ok: true });
     } catch (err) {
       console.error('Logout error:', err);
@@ -496,6 +504,7 @@ function mountAuthRoutes(
       // without needing to track every JTI. Clear the revocation table too.
       statements.revokeAllTokens.run();
 
+      if (auditStatements) audit(auditStatements, 'revoke_all', req.ip);
       res.json({ ok: true, message: 'All sessions revoked. Re-authenticate on all devices.' });
     } catch (err) {
       console.error('Revoke-all error:', err);

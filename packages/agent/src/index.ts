@@ -16,6 +16,7 @@ import { createTunnel, printAccessInfo, startTunnelMonitor, registerShutdownHand
 import { isTmuxAvailable, ensureTmuxConfig } from './tmux.js';
 import { checkNetworkPersistence } from './power.js';
 import { getOrCreateTLSCredentials } from './tls.js';
+import { initAuditLog } from './audit.js';
 
 /**
  * Prevents macOS from sleeping while the agent is running.
@@ -99,7 +100,8 @@ export async function main(): Promise<void> {
   // 5. Create HTTP(S) + WebSocket server
   // Generate self-signed TLS cert for local Wi-Fi mode (HTTPS even without tunnel)
   const tlsCredentials = getOrCreateTLSCredentials();
-  const { httpServer, wss } = createAppServer(config, statements, tlsCredentials);
+  const auditStatements = initAuditLog(db);
+  const { httpServer, wss } = createAppServer(config, statements, tlsCredentials, auditStatements);
 
   // 6. Set up PTY manager and WebSocket handler
   const ptyManager = new PTYManager({
