@@ -1,4 +1,4 @@
-import { describe, it, before, after, beforeEach, afterEach } from 'node:test';
+import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
@@ -32,7 +32,7 @@ function makeMockPTYManager() {
   return {
     list: () => Array.from(sessions.values()),
     get: (id: string) => sessions.get(id),
-    create: (shell?: unknown, _cols?: number, _rows?: number, name?: string) => {
+    create: (_shell?: unknown, _cols?: number, _rows?: number, name?: string) => {
       const id = `session-${String(sessions.size + 1)}`;
       const s = makeFakePTYSession(id);
       if (name) s.name = name;
