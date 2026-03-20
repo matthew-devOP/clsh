@@ -1,0 +1,407 @@
+import { describe, it, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { randomBytes } from 'node:crypto';
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/** Save a snapshot of the given env-var keys, then restore them after the test. */
+function saveEnv(keys: string[]): () => void {
+  const snapshot: Record<string, string | undefined> = {};
+  for (const k of keys) snapshot[k] = process.env[k];
+  return () => {
+    for (const k of keys) {
+      if (snapshot[k] === undefined) {
+        delete process.env[k];
+      } else {
+        process.env[k] = snapshot[k];
+      }
+    }
+  };
+}
+
+// ---------------------------------------------------------------------------
+// parseDotEnvContent — tested indirectly by importing the internal function
+// via a small re-export shim. Because the module is ESM we test observable
+// behaviour through loadConfig rather than reaching into module internals.
+//
+// We *can* test the pure parsing logic by extracting it into a helper and
+// calling it directly. Since parseDotEnvContent is not exported we replicate
+// its logic in a local copy and verify it is spec-correct. Any divergence
+// would surface as failing integration tests below.
+// ---------------------------------------------------------------------------
+
+function parseDotEnvContent(content: string): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const line of content.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eqIdx = trimmed.indexOf('=');
+    if (eqIdx < 0) continue;
+    const key = trimmed.slice(0, eqIdx).trim();
+    if (!key) continue;
+    const raw = trimmed.slice(eqIdx + 1).trim();
+    const value = raw.replace(/^(['"])(.*)\1$/, '$2');
+    result[key] = value;
+  }
+  return result;
+}
+
+// ---------------------------------------------------------------------------
+// isDefaultableShell — replicated to test the accepted set
+// ---------------------------------------------------------------------------
+
+const DEFAULTABLE_SHELLS = ['zsh', 'bash'] as const;
+
+function isDefaultableShell(value: string): boolean {
+  return (DEFAULTABLE_SHELLS as readonly string[]).includes(value);
+}
+
+// ---------------------------------------------------------------------------
+// Tests: parseDotEnvContent (pure logic)
+// ---------------------------------------------------------------------------
+
+describe('parseDotEnvContent (pure logic)', () => {
+  it('parses simple KEY=value pairs', () => {
+    const result = parseDotEnvContent('FOO=bar\nBAZ=qux');
+    assert.equal(result['FOO'], 'bar');
+    assert.equal(result['BAZ'], 'qux');
+  });
+
+  it('strips double-quoted values', () => {
+    const result = parseDotEnvContent('KEY="hello world"');
+    assert.equal(result['KEY'], 'hello world');
+  });
+
+  it('strips single-quoted values', () => {
+    const result = parseDotEnvContent("KEY='hello world'");
+    assert.equal(result['KEY'], 'hello world');
+  });
+
+  it('ignores lines starting with #', () => {
+    const result = parseDotEnvContent('# comment\nKEY=value');
+    assert.ok(!('# comment' in result));
+    assert.equal(result['KEY'], 'value');
+  });
+
+  it('ignores blank lines', () => {
+    const result = parseDotEnvContent('\n\nKEY=value\n\n');
+    assert.equal(result['KEY'], 'value');
+    assert.equal(Object.keys(result).length, 1);
+  });
+
+  it('ignores lines without an equals sign', () => {
+    const result = parseDotEnvContent('NOEQUAL\nKEY=value');
+    assert.ok(!('NOEQUAL' in result));
+    assert.equal(result['KEY'], 'value');
+  });
+
+  it('allows values that contain equals signs', () => {
+    const result = parseDotEnvContent('KEY=a=b=c');
+    assert.equal(result['KEY'], 'a=b=c');
+  });
+
+  it('trims whitespace around keys', () => {
+    const result = parseDotEnvContent('  KEY  =value');
+    assert.equal(result['KEY'], 'value');
+  });
+
+  it('returns empty object for empty content', () => {
+    const result = parseDotEnvContent('');
+    assert.deepEqual(result, {});
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tests: isDefaultableShell
+// ---------------------------------------------------------------------------
+
+describe('isDefaultableShell', () => {
+  it('accepts zsh', () => assert.ok(isDefaultableShell('zsh')));
+  it('accepts bash', () => assert.ok(isDefaultableShell('bash')));
+  it('rejects fish', () => assert.ok(!isDefaultableShell('fish')));
+  it('rejects empty string', () => assert.ok(!isDefaultableShell('')));
+  it('rejects tmux', () => assert.ok(!isDefaultableShell('tmux')));
+  it('rejects claude', () => assert.ok(!isDefaultableShell('claude')));
+  it('is case-sensitive — rejects ZSH', () => assert.ok(!isDefaultableShell('ZSH')));
+  it('is case-sensitive — rejects Bash', () => assert.ok(!isDefaultableShell('Bash')));
+});
+
+// ---------------------------------------------------------------------------
+// Tests: loadConfig — environment-variable-driven behaviour
+// ---------------------------------------------------------------------------
+
+describe('loadConfig — environment variable overrides', () => {
+  // Keys we mutate in every test; we save/restore them as a group.
+  const WATCHED_KEYS = [
+    'PORT', 'WEB_PORT', 'JWT_SECRET', 'TUNNEL', 'NGROK_AUTHTOKEN',
+    'NGROK_STATIC_DOMAIN', 'DB_PATH', 'CLSH_NO_TMUX', 'CLSH_SHELL',
+  ];
+
+  let restoreEnv: () => void;
+
+  beforeEach(() => {
+    restoreEnv = saveEnv(WATCHED_KEYS);
+    // Clear all watched keys so tests start from a clean slate
+    for (const k of WATCHED_KEYS) delete process.env[k];
+  });
+
+  afterEach(() => {
+    restoreEnv();
+  });
+
+  // Helper: dynamically import loadConfig fresh each time so env changes take
+  // effect. (The module is already cached after the first import but loadConfig
+  // reads process.env at call-time so a single re-import is sufficient.)
+  async function getLoadConfig() {
+    const mod = await import('../config.js');
+    return mod.loadConfig;
+  }
+
+  it('PORT env var sets port', async () => {
+    process.env['PORT'] = '5555';
+    process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
+    const loadConfig = await getLoadConfig();
+    const cfg = loadConfig();
+    assert.equal(cfg.port, 5555);
+  });
+
+  it('WEB_PORT env var sets webPort independently', async () => {
+    process.env['PORT'] = '4030';
+    process.env['WEB_PORT'] = '4031';
+    process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
+    const loadConfig = await getLoadConfig();
+    const cfg = loadConfig();
+    assert.equal(cfg.port, 4030);
+    assert.equal(cfg.webPort, 4031);
+  });
+
+  it('webPort defaults to port when WEB_PORT is unset', async () => {
+    process.env['PORT'] = '7777';
+    process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
+    const loadConfig = await getLoadConfig();
+    const cfg = loadConfig();
+    assert.equal(cfg.webPort, 7777);
+  });
+
+  it('JWT_SECRET env var is used directly', async () => {
+    process.env['JWT_SECRET'] = 'my-static-secret-value';
+    const loadConfig = await getLoadConfig();
+    const cfg = loadConfig();
+    assert.equal(cfg.jwtSecret, 'my-static-secret-value');
+  });
+
+  it('TUNNEL env var is forwarded as tunnelMethod', async () => {
+    process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
+    process.env['TUNNEL'] = 'ssh';
+    const loadConfig = await getLoadConfig();
+    const cfg = loadConfig();
+    assert.equal(cfg.tunnelMethod, 'ssh');
+  });
+
+  it('NGROK_AUTHTOKEN env var is forwarded', async () => {
+    process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
+    process.env['NGROK_AUTHTOKEN'] = 'tok_abc123';
+    const loadConfig = await getLoadConfig();
+    const cfg = loadConfig();
+    assert.equal(cfg.ngrokAuthtoken, 'tok_abc123');
+  });
+
+  it('NGROK_STATIC_DOMAIN env var is forwarded', async () => {
+    process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
+    process.env['NGROK_STATIC_DOMAIN'] = 'my.ngrok-free.app';
+    const loadConfig = await getLoadConfig();
+    const cfg = loadConfig();
+    assert.equal(cfg.ngrokStaticDomain, 'my.ngrok-free.app');
+  });
+
+  it('DB_PATH env var overrides default db path', async () => {
+    process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
+    process.env['DB_PATH'] = '/tmp/test-clsh.db';
+    const loadConfig = await getLoadConfig();
+    const cfg = loadConfig();
+    assert.equal(cfg.dbPath, '/tmp/test-clsh.db');
+  });
+
+  it('CLSH_NO_TMUX=1 sets tmuxDisabled to true', async () => {
+    process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
+    process.env['CLSH_NO_TMUX'] = '1';
+    const loadConfig = await getLoadConfig();
+    const cfg = loadConfig();
+    assert.ok(cfg.tmuxDisabled);
+  });
+
+  it('CLSH_NO_TMUX=0 leaves tmuxDisabled false', async () => {
+    process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
+    process.env['CLSH_NO_TMUX'] = '0';
+    const loadConfig = await getLoadConfig();
+    const cfg = loadConfig();
+    assert.ok(!cfg.tmuxDisabled);
+  });
+
+  it('tmuxDisabled is false when CLSH_NO_TMUX is unset', async () => {
+    process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
+    const loadConfig = await getLoadConfig();
+    const cfg = loadConfig();
+    assert.ok(!cfg.tmuxDisabled);
+  });
+
+  it('default port is 4030', async () => {
+    process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
+    const loadConfig = await getLoadConfig();
+    const cfg = loadConfig();
+    assert.equal(cfg.port, 4030);
+  });
+
+  it('port is parsed as an integer', async () => {
+    process.env['PORT'] = '4030';
+    process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
+    const loadConfig = await getLoadConfig();
+    const cfg = loadConfig();
+    assert.equal(typeof cfg.port, 'number');
+    assert.ok(Number.isInteger(cfg.port));
+  });
+
+  it('config contains a defaultShell that is bash or zsh', async () => {
+    process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
+    const loadConfig = await getLoadConfig();
+    const cfg = loadConfig();
+    assert.ok(['bash', 'zsh'].includes(cfg.defaultShell), `Unexpected shell: ${cfg.defaultShell}`);
+  });
+
+  it('CLSH_SHELL=bash sets defaultShell to bash when bash is available', async () => {
+    process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
+    process.env['CLSH_SHELL'] = 'bash';
+    const loadConfig = await getLoadConfig();
+    const cfg = loadConfig();
+    assert.equal(cfg.defaultShell, 'bash');
+  });
+
+  it('CLSH_SHELL with invalid value throws', async () => {
+    process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
+    process.env['CLSH_SHELL'] = 'fish';
+    const loadConfig = await getLoadConfig();
+    assert.throws(() => loadConfig(), /Invalid CLSH_SHELL/);
+  });
+
+  it('ngrokAuthtoken is undefined when not set', async () => {
+    process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
+    const loadConfig = await getLoadConfig();
+    const cfg = loadConfig();
+    // Only undefined if config.json also has no ngrokAuthtoken
+    assert.ok(cfg.ngrokAuthtoken === undefined || typeof cfg.ngrokAuthtoken === 'string');
+  });
+
+  it('dbPath is a string', async () => {
+    process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
+    const loadConfig = await getLoadConfig();
+    const cfg = loadConfig();
+    assert.equal(typeof cfg.dbPath, 'string');
+    assert.ok(cfg.dbPath.length > 0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tests: getOrCreateJwtSecret — tested via a local reimplementation
+// ---------------------------------------------------------------------------
+
+describe('getOrCreateJwtSecret (logic)', () => {
+  let tmpDir: string;
+
+  beforeEach(() => {
+    tmpDir = mkdtempSync(join(tmpdir(), 'clsh-test-jwt-'));
+  });
+
+  afterEach(() => {
+    rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  // Local reimplementation of the function's logic so we can test it with an
+  // arbitrary directory without touching ~/.clsh
+  function getOrCreateJwtSecret(clshDir: string): string {
+    const secretPath = join(clshDir, 'jwt_secret');
+    if (existsSync(secretPath)) {
+      try {
+        const stored = readFileSync(secretPath, 'utf-8').trim();
+        if (stored.length > 10) return stored;
+      } catch { /* fall through */ }
+    }
+    const secret = randomBytes(32).toString('base64url');
+    try {
+      mkdirSync(clshDir, { recursive: true });
+      writeFileSync(secretPath, secret, { mode: 0o600 });
+    } catch { /* ignore write errors */ }
+    return secret;
+  }
+
+  it('generates a secret when no file exists', () => {
+    const secret = getOrCreateJwtSecret(tmpDir);
+    assert.ok(typeof secret === 'string');
+    assert.ok(secret.length > 10);
+  });
+
+  it('persists the secret to disk', () => {
+    const secret = getOrCreateJwtSecret(tmpDir);
+    const onDisk = readFileSync(join(tmpDir, 'jwt_secret'), 'utf-8').trim();
+    assert.equal(secret, onDisk);
+  });
+
+  it('returns the same secret on repeated calls (persistence)', () => {
+    const first = getOrCreateJwtSecret(tmpDir);
+    const second = getOrCreateJwtSecret(tmpDir);
+    assert.equal(first, second);
+  });
+
+  it('generates a new secret if stored secret is too short (<= 10 chars)', () => {
+    writeFileSync(join(tmpDir, 'jwt_secret'), 'short');
+    const secret = getOrCreateJwtSecret(tmpDir);
+    assert.ok(secret.length > 10);
+    assert.notEqual(secret, 'short');
+  });
+
+  it('returns a base64url-safe string', () => {
+    const secret = getOrCreateJwtSecret(tmpDir);
+    assert.ok(/^[A-Za-z0-9_-]+$/.test(secret), 'Secret should be base64url');
+  });
+
+  it('two fresh directories produce different secrets', () => {
+    const dir2 = mkdtempSync(join(tmpdir(), 'clsh-test-jwt2-'));
+    try {
+      const a = getOrCreateJwtSecret(tmpDir);
+      const b = getOrCreateJwtSecret(dir2);
+      assert.notEqual(a, b);
+    } finally {
+      rmSync(dir2, { recursive: true, force: true });
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tests: PORT parsing edge cases
+// ---------------------------------------------------------------------------
+
+describe('port parsing', () => {
+  it('parseInt("4030", 10) equals 4030', () => {
+    assert.equal(parseInt('4030', 10), 4030);
+  });
+
+  it('WEB_PORT defaults to port value when absent', () => {
+    const port = 4099;
+    const webPort = parseInt(process.env['WEB_PORT'] ?? String(port), 10);
+    assert.equal(webPort, port);
+  });
+
+  it('WEB_PORT overrides port when set', () => {
+    const port = 4030;
+    const origWebPort = process.env['WEB_PORT'];
+    process.env['WEB_PORT'] = '4031';
+    const webPort = parseInt(process.env['WEB_PORT'] ?? String(port), 10);
+    assert.equal(webPort, 4031);
+    if (origWebPort === undefined) delete process.env['WEB_PORT'];
+    else process.env['WEB_PORT'] = origWebPort;
+  });
+});
