@@ -21,7 +21,6 @@ export interface AgentConfig {
   /** Force a specific tunnel method: 'ngrok', 'ssh', or 'local'.
    *  If unset, auto-detects (ngrok → ssh → local). Set TUNNEL=ssh to skip ngrok. */
   tunnelMethod: 'ngrok' | 'ssh' | 'local' | undefined;
-  resendApiKey: string | undefined;
   dbPath: string;
   /** Set CLSH_NO_TMUX=1 to disable tmux session persistence even when tmux is available. */
   tmuxDisabled: boolean;
@@ -198,7 +197,6 @@ export function loadConfig(): AgentConfig {
     tunnelMethod: getEnv('TUNNEL') as AgentConfig['tunnelMethod'],
     ngrokAuthtoken: getEnv('NGROK_AUTHTOKEN') ?? fileConfig.ngrokAuthtoken,
     ngrokStaticDomain: getEnv('NGROK_STATIC_DOMAIN') ?? fileConfig.ngrokStaticDomain,
-    resendApiKey: getEnv('RESEND_API_KEY'),
     dbPath: getEnv('DB_PATH') ?? defaultDbPath,
     tmuxDisabled: getEnv('CLSH_NO_TMUX') === '1',
     defaultShell,

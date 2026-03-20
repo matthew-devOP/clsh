@@ -23,7 +23,6 @@ const IDLE_THRESHOLD = 2_500;
 /** Environment variables that must never leak into PTY child processes. */
 const SENSITIVE_ENV_VARS: ReadonlyArray<string> = [
   'NGROK_AUTHTOKEN',
-  'RESEND_API_KEY',
   'JWT_SECRET',
   'CLAUDECODE',
 ];
