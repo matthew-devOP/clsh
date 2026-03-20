@@ -17,7 +17,7 @@ import { getBiometricIds, getClientPwdHash } from './lib/lock-screen';
 import type { View } from './lib/types';
 
 export function App() {
-  const { auth, authenticateWithBootstrap, authenticateWithPassword, handleUnauthorized } = useAuth();
+  const { auth, authenticateWithBootstrap, authenticateWithPassword, logout, handleUnauthorized } = useAuth();
   const { sessions, wsClient, messageBus, createSession, closeSession, getSessionOutput, setSessionSnapshot, renameSession, status: wsStatus } = useSessionManager(auth, handleUnauthorized);
   const { skin, setSkin, perKeyColors, setPerKeyColors } = useSkin();
   const { nativeKeyboard, setNativeKeyboard } = useNativeKeyboard();
@@ -158,6 +158,7 @@ export function App() {
             onClose={handleCloseSettings}
             onOpenSkinStudio={handleOpenSkinStudio}
             sessionCount={sessions.length}
+            onLogout={logout}
           />
         )}
       </>
@@ -191,6 +192,7 @@ export function App() {
             onClose={handleCloseSettings}
             onOpenSkinStudio={handleOpenSkinStudio}
             sessionCount={sessions.length}
+            onLogout={logout}
           />
         )}
       </>

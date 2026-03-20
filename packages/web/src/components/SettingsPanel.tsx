@@ -4,6 +4,7 @@ interface SettingsPanelProps {
   onClose: () => void;
   onOpenSkinStudio: () => void;
   sessionCount: number;
+  onLogout?: () => void;
 }
 
 interface QuickCommand {
@@ -13,7 +14,7 @@ interface QuickCommand {
   action: () => void;
 }
 
-export function SettingsPanel({ onClose, onOpenSkinStudio, sessionCount }: SettingsPanelProps) {
+export function SettingsPanel({ onClose, onOpenSkinStudio, sessionCount, onLogout }: SettingsPanelProps) {
   const [showShareQR, setShowShareQR] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -233,8 +234,28 @@ export function SettingsPanel({ onClose, onOpenSkinStudio, sessionCount }: Setti
           </div>
         )}
 
+        {/* Logout */}
+        {onLogout && (
+          <div style={{ marginTop: 16, textAlign: 'center' }}>
+            <button
+              onClick={onLogout}
+              style={{
+                background: 'none',
+                border: '1px solid #3a1a1a',
+                borderRadius: 6,
+                color: '#ef4444',
+                fontSize: 12,
+                padding: '8px 24px',
+                cursor: 'pointer',
+              }}
+            >
+              Logout
+            </button>
+          </div>
+        )}
+
         {/* Footer */}
-        <div style={{ marginTop: 16, textAlign: 'center' }}>
+        <div style={{ marginTop: 12, textAlign: 'center' }}>
           <span style={{ fontSize: 9, color: '#333' }}>
             clsh v0.1.0 — your mac, in your pocket
           </span>

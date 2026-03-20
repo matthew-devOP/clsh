@@ -46,6 +46,10 @@ export interface DbStatements {
   deleteBiometric: Database.Statement<[]>;
   getClientHash: Database.Statement<[], { id: number; hash: string }>;
   upsertClientHash: Database.Statement<[string]>;
+  revokeToken: Database.Statement<[string]>;
+  isTokenRevoked: Database.Statement<[string], { jti: string }>;
+  revokeAllTokens: Database.Statement<[]>;
+  cleanupExpiredRevocations: Database.Statement<[]>;
 }
 
 export interface DbContext {
@@ -116,6 +120,11 @@ export function initDatabase(dbPath: string): DbContext {
       id INTEGER PRIMARY KEY CHECK (id = 1),
       hash TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS revoked_tokens (
+      jti TEXT PRIMARY KEY,
+      revoked_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 
   // Prepare statements for repeated use
@@ -182,6 +191,19 @@ export function initDatabase(dbPath: string): DbContext {
     upsertClientHash: db.prepare(
       `INSERT INTO lock_client_hash (id, hash) VALUES (1, ?)
        ON CONFLICT (id) DO UPDATE SET hash = excluded.hash`,
+    ),
+    revokeToken: db.prepare(
+      'INSERT OR IGNORE INTO revoked_tokens (jti) VALUES (?)',
+    ),
+    isTokenRevoked: db.prepare(
+      'SELECT jti FROM revoked_tokens WHERE jti = ?',
+    ),
+    revokeAllTokens: db.prepare(
+      'DELETE FROM revoked_tokens',
+    ),
+    cleanupExpiredRevocations: db.prepare(
+      // Remove revocations older than 7 days (JWT max lifetime)
+      "DELETE FROM revoked_tokens WHERE revoked_at < datetime('now', '-7 days')",
     ),
   };
 

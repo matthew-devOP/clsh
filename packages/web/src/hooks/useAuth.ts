@@ -166,7 +166,15 @@ export function useAuth(): AuthReturn {
   );
 
   const logout = useCallback(() => {
+    // Revoke the token server-side before clearing it locally
     try {
+      const token = STORAGE.getItem(SESSION_KEY);
+      if (token) {
+        void fetch('/api/auth/logout', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` },
+        }).catch(() => { /* best-effort */ });
+      }
       STORAGE.removeItem(SESSION_KEY);
     } catch {
       // Ignore

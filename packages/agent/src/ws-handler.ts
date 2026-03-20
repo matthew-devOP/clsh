@@ -49,11 +49,12 @@ export function setupWebSocketHandler(
   wss: WebSocketServer,
   ptyManager: PTYManager,
   jwtSecret: string,
+  isTokenRevoked?: (jti: string) => boolean,
 ): void {
   const subscriptions: SubscriptionMap = new Map();
 
   wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
-    void handleConnection(ws, req, ptyManager, jwtSecret, subscriptions);
+    void handleConnection(ws, req, ptyManager, jwtSecret, subscriptions, isTokenRevoked);
   });
 }
 
@@ -63,6 +64,7 @@ async function handleConnection(
   ptyManager: PTYManager,
   jwtSecret: string,
   subscriptions: SubscriptionMap,
+  isTokenRevoked?: (jti: string) => boolean,
 ): Promise<void> {
   // H5: Auth via first WS message instead of query param.
   // Wait for { type: 'auth', token: '...' } as the first message.
@@ -93,7 +95,7 @@ async function handleConnection(
       }
 
       try {
-        await verifyJWT(parsed.token, jwtSecret);
+        await verifyJWT(parsed.token, jwtSecret, isTokenRevoked);
       } catch {
         send(ws, { type: 'auth_error', message: 'Invalid or expired token' });
         ws.close(WS_CLOSE_UNAUTHORIZED, 'Invalid or expired token');

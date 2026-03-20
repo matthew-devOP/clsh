@@ -114,7 +114,8 @@ export async function main(): Promise<void> {
     }
   }
 
-  setupWebSocketHandler(wss, ptyManager, config.jwtSecret);
+  const isTokenRevoked = (jti: string): boolean => !!statements.isTokenRevoked.get(jti);
+  setupWebSocketHandler(wss, ptyManager, config.jwtSecret, isTokenRevoked);
 
   // 8. Start HTTP server (auto-finds open port if configured port is busy)
   const actualPort = await startServer(httpServer, config.port);

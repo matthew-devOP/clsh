@@ -111,6 +111,12 @@ export function createAppServer(
   config: AgentConfig,
   statements: DbStatements,
 ): ServerContext {
+  /** Check if a JWT has been revoked by JTI. */
+  const isTokenRevoked = (jti: string): boolean => !!statements.isTokenRevoked.get(jti);
+
+  // Periodically clean up expired revocations (older than JWT max lifetime)
+  setInterval(() => { statements.cleanupExpiredRevocations.run(); }, 60 * 60 * 1000); // every hour
+
   const app = express();
 
   // Trust the first proxy (ngrok/SSH tunnel) so express-rate-limit
@@ -159,7 +165,7 @@ export function createAppServer(
   });
 
   // Auth routes (rate-limited)
-  mountAuthRoutes(app, config, statements);
+  mountAuthRoutes(app, config, statements, isTokenRevoked);
 
   // Static file serving (web dist)
   const webDistPath = findWebDist();
@@ -219,6 +225,7 @@ function mountAuthRoutes(
   app: Express,
   config: AgentConfig,
   statements: DbStatements,
+  isTokenRevoked: (jti: string) => boolean,
 ): void {
   // Rate limit auth endpoint (H2): 10 requests per 15 minutes
   const authLimiter = rateLimit({
@@ -293,7 +300,7 @@ function mountAuthRoutes(
       }
 
       try {
-        await verifyJWT(authHeader.slice(7), config.jwtSecret);
+        await verifyJWT(authHeader.slice(7), config.jwtSecret, isTokenRevoked);
       } catch {
         res.status(401).json({ error: 'Invalid or expired token' });
         return;
@@ -364,7 +371,7 @@ function mountAuthRoutes(
         return;
       }
       try {
-        await verifyJWT(authHeader.slice(7), config.jwtSecret);
+        await verifyJWT(authHeader.slice(7), config.jwtSecret, isTokenRevoked);
       } catch {
         res.status(401).json({ error: 'Invalid or expired token' });
         return;
@@ -393,7 +400,7 @@ function mountAuthRoutes(
         return;
       }
       try {
-        await verifyJWT(authHeader.slice(7), config.jwtSecret);
+        await verifyJWT(authHeader.slice(7), config.jwtSecret, isTokenRevoked);
       } catch {
         res.status(401).json({ error: 'Invalid or expired token' });
         return;
@@ -422,7 +429,7 @@ function mountAuthRoutes(
         return;
       }
       try {
-        await verifyJWT(authHeader.slice(7), config.jwtSecret);
+        await verifyJWT(authHeader.slice(7), config.jwtSecret, isTokenRevoked);
       } catch {
         res.status(401).json({ error: 'Invalid or expired token' });
         return;
@@ -442,6 +449,52 @@ function mountAuthRoutes(
     } catch (err) {
       console.error('Lock state error:', err);
       res.status(500).json({ error: 'Internal server error' });
+    }
+  });
+
+  // ── Session management ──
+
+  // POST /api/auth/logout — revoke the current JWT (authenticated)
+  app.post('/api/auth/logout', async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        res.status(401).json({ error: 'Authorization required' });
+        return;
+      }
+
+      const { payload } = await verifyJWT(authHeader.slice(7), config.jwtSecret, isTokenRevoked);
+      if (payload.jti) {
+        statements.revokeToken.run(payload.jti);
+      }
+
+      res.json({ ok: true });
+    } catch (err) {
+      console.error('Logout error:', err);
+      res.status(401).json({ error: 'Invalid or expired token' });
+    }
+  });
+
+  // POST /api/auth/revoke-all — invalidate all active sessions (authenticated)
+  // This is a nuclear option — revokes everything and forces re-auth on all devices.
+  app.post('/api/auth/revoke-all', async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        res.status(401).json({ error: 'Authorization required' });
+        return;
+      }
+
+      await verifyJWT(authHeader.slice(7), config.jwtSecret, isTokenRevoked);
+
+      // Rotate the JWT secret — all existing tokens become invalid immediately
+      // without needing to track every JTI. Clear the revocation table too.
+      statements.revokeAllTokens.run();
+
+      res.json({ ok: true, message: 'All sessions revoked. Re-authenticate on all devices.' });
+    } catch (err) {
+      console.error('Revoke-all error:', err);
+      res.status(401).json({ error: 'Invalid or expired token' });
     }
   });
 

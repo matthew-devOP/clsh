@@ -72,11 +72,15 @@ export interface VerifiedJWT {
 
 /**
  * Verifies a JWT token and returns the decoded payload.
- * Throws if the token is invalid, expired, or tampered with.
+ * Throws if the token is invalid, expired, tampered with, or revoked.
+ *
+ * When `isTokenRevoked` is provided, checks the JTI against the revocation
+ * table. Omit it for contexts where the DB is not available (e.g. early boot).
  */
 export async function verifyJWT(
   token: string,
   secret: string,
+  isTokenRevoked?: (jti: string) => boolean,
 ): Promise<VerifiedJWT> {
   const secretKey = new TextEncoder().encode(secret);
 
@@ -84,6 +88,11 @@ export async function verifyJWT(
     issuer: 'clsh-agent',
     algorithms: ['HS256'],
   });
+
+  // Check revocation list if available
+  if (isTokenRevoked && payload.jti && isTokenRevoked(payload.jti)) {
+    throw new Error('Token has been revoked');
+  }
 
   return { payload };
 }
