@@ -47,7 +47,7 @@ export interface SessionJWTClaims {
 
 /**
  * Creates a signed JWT for an authenticated session.
- * Uses HS256 with an 8-hour expiry and a random JTI for uniqueness.
+ * Uses HS256 with a 7-day expiry and a random JTI for uniqueness.
  */
 export async function createSessionJWT(
   claims: SessionJWTClaims,
@@ -59,7 +59,7 @@ export async function createSessionJWT(
   return new SignJWT({ ...claims })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime('30d')
+    .setExpirationTime('7d')
     .setJti(jti)
     .setIssuer('clsh-agent')
     .setSubject(claims.email ?? 'local')

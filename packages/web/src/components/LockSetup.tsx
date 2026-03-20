@@ -23,12 +23,12 @@ export function LockSetup({ biometricAvailable, onComplete, jwt }: LockSetupProp
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);
 
-  const passwordsMatch = password.length >= 6 && password === confirm;
+  const passwordsMatch = password.length >= 8 && password === confirm;
   const passwordError =
     confirm.length > 0 && password !== confirm
       ? 'Passwords do not match'
-      : password.length > 0 && password.length < 6
-        ? 'Minimum 6 characters'
+      : password.length > 0 && password.length < 8
+        ? 'Minimum 8 characters'
         : '';
 
   const handleSetPassword = useCallback(async () => {
