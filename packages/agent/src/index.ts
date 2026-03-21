@@ -30,11 +30,16 @@ function preventSleep(): (() => void) | null {
       stdio: 'ignore',
       detached: false,
     });
-    // Do NOT unref() — we want the child tracked so it dies with us
     child.on('error', () => { /* ignore */ });
-    console.log('  Sleep prevention active (caffeinate)');
+    const pid = child.pid;
+    console.log(`  Sleep prevention active (caffeinate pid=${String(pid ?? '?')})`);
     return () => {
-      try { child.kill('SIGTERM'); } catch { /* ignore */ }
+      try {
+        if (child.pid && !child.killed) {
+          child.kill('SIGKILL');
+          console.log(`  Caffeinate stopped (pid=${String(pid ?? '?')})`);
+        }
+      } catch { /* ignore */ }
     };
   } catch {
     console.log('  Warning: could not start caffeinate — machine may sleep');
