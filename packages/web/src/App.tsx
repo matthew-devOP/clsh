@@ -27,6 +27,11 @@ export function App() {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
+  // Close settings panel when lock screen activates (e.g. app switch)
+  useEffect(() => {
+    if (isLocked) setSettingsOpen(false);
+  }, [isLocked]);
+
   // Splash screen state — rendered as overlay so hooks always run
   const [splashDone, setSplashDone] = useState(false);
   const [minTimeElapsed, setMinTimeElapsed] = useState(false);
