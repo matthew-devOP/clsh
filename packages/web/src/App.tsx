@@ -3,6 +3,7 @@ import { GridView } from './components/GridView';
 import { TerminalView } from './components/TerminalView';
 import SkinStudio from './components/SkinStudio';
 import { SettingsPanel } from './components/SettingsPanel';
+import { CheatsheetPanel } from './components/CheatsheetPanel';
 import { AuthScreen } from './components/AuthScreen';
 import { SplashScreen } from './components/SplashScreen';
 import { LockSetup } from './components/LockSetup';
@@ -26,10 +27,11 @@ export function App() {
   const [view, setView] = useState<View>('grid');
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [cheatsheetOpen, setCheatsheetOpen] = useState(false);
 
-  // Close settings panel when lock screen activates (e.g. app switch)
+  // Close panels when lock screen activates (e.g. app switch)
   useEffect(() => {
-    if (isLocked) setSettingsOpen(false);
+    if (isLocked) { setSettingsOpen(false); setCheatsheetOpen(false); }
   }, [isLocked]);
 
   // Splash screen state — rendered as overlay so hooks always run
@@ -162,6 +164,7 @@ export function App() {
           <SettingsPanel
             onClose={handleCloseSettings}
             onOpenSkinStudio={handleOpenSkinStudio}
+            onOpenCheatsheet={() => setCheatsheetOpen(true)}
             sessionCount={sessions.length}
             onLogout={logout}
           />
@@ -196,6 +199,7 @@ export function App() {
           <SettingsPanel
             onClose={handleCloseSettings}
             onOpenSkinStudio={handleOpenSkinStudio}
+            onOpenCheatsheet={() => setCheatsheetOpen(true)}
             sessionCount={sessions.length}
             onLogout={logout}
           />
@@ -207,6 +211,9 @@ export function App() {
   return (
     <>
       {content}
+      {cheatsheetOpen && (
+        <CheatsheetPanel onClose={() => setCheatsheetOpen(false)} />
+      )}
       {isLocked && auth.isAuthenticated && !needsSetup && (
         <LockScreen hasBiometric={hasBiometric} onUnlock={unlock} />
       )}

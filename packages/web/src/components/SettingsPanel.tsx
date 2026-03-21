@@ -3,6 +3,7 @@ import { useState, useCallback } from 'react';
 interface SettingsPanelProps {
   onClose: () => void;
   onOpenSkinStudio: () => void;
+  onOpenCheatsheet: () => void;
   sessionCount: number;
   onLogout?: () => void;
 }
@@ -14,7 +15,7 @@ interface QuickCommand {
   action: () => void;
 }
 
-export function SettingsPanel({ onClose, onOpenSkinStudio, sessionCount, onLogout }: SettingsPanelProps) {
+export function SettingsPanel({ onClose, onOpenSkinStudio, onOpenCheatsheet, sessionCount, onLogout }: SettingsPanelProps) {
   const [showShareQR, setShowShareQR] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -40,6 +41,15 @@ export function SettingsPanel({ onClose, onOpenSkinStudio, sessionCount, onLogou
       icon: '\u{1F517}',
       description: 'Copy URL for another device',
       action: () => setShowShareQR(true),
+    },
+    {
+      label: 'Cheatsheet',
+      icon: '\u{1F4D6}',
+      description: 'Terminal & Git command reference',
+      action: () => {
+        onClose();
+        onOpenCheatsheet();
+      },
     },
     {
       label: 'Screenshot Tip',
