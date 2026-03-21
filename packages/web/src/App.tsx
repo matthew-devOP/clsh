@@ -4,6 +4,7 @@ import { TerminalView } from './components/TerminalView';
 import SkinStudio from './components/SkinStudio';
 import { SettingsPanel } from './components/SettingsPanel';
 import { CheatsheetPanel } from './components/CheatsheetPanel';
+import { ClaudeCheatsheetPanel } from './components/ClaudeCheatsheetPanel';
 import { AuthScreen } from './components/AuthScreen';
 import { SplashScreen } from './components/SplashScreen';
 import { LockSetup } from './components/LockSetup';
@@ -28,10 +29,11 @@ export function App() {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [cheatsheetOpen, setCheatsheetOpen] = useState(false);
+  const [claudeCheatsheetOpen, setClaudeCheatsheetOpen] = useState(false);
 
   // Close panels when lock screen activates (e.g. app switch)
   useEffect(() => {
-    if (isLocked) { setSettingsOpen(false); setCheatsheetOpen(false); }
+    if (isLocked) { setSettingsOpen(false); setCheatsheetOpen(false); setClaudeCheatsheetOpen(false); }
   }, [isLocked]);
 
   // Splash screen state — rendered as overlay so hooks always run
@@ -165,6 +167,7 @@ export function App() {
             onClose={handleCloseSettings}
             onOpenSkinStudio={handleOpenSkinStudio}
             onOpenCheatsheet={() => setCheatsheetOpen(true)}
+            onOpenClaudeCheatsheet={() => setClaudeCheatsheetOpen(true)}
             sessionCount={sessions.length}
             onLogout={logout}
           />
@@ -200,6 +203,7 @@ export function App() {
             onClose={handleCloseSettings}
             onOpenSkinStudio={handleOpenSkinStudio}
             onOpenCheatsheet={() => setCheatsheetOpen(true)}
+            onOpenClaudeCheatsheet={() => setClaudeCheatsheetOpen(true)}
             sessionCount={sessions.length}
             onLogout={logout}
           />
@@ -213,6 +217,9 @@ export function App() {
       {content}
       {cheatsheetOpen && (
         <CheatsheetPanel onClose={() => setCheatsheetOpen(false)} />
+      )}
+      {claudeCheatsheetOpen && (
+        <ClaudeCheatsheetPanel onClose={() => setClaudeCheatsheetOpen(false)} />
       )}
       {isLocked && auth.isAuthenticated && !needsSetup && (
         <LockScreen hasBiometric={hasBiometric} onUnlock={unlock} />

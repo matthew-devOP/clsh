@@ -4,6 +4,7 @@ interface SettingsPanelProps {
   onClose: () => void;
   onOpenSkinStudio: () => void;
   onOpenCheatsheet: () => void;
+  onOpenClaudeCheatsheet: () => void;
   sessionCount: number;
   onLogout?: () => void;
 }
@@ -15,7 +16,7 @@ interface QuickCommand {
   action: () => void;
 }
 
-export function SettingsPanel({ onClose, onOpenSkinStudio, onOpenCheatsheet, sessionCount, onLogout }: SettingsPanelProps) {
+export function SettingsPanel({ onClose, onOpenSkinStudio, onOpenCheatsheet, onOpenClaudeCheatsheet, sessionCount, onLogout }: SettingsPanelProps) {
   const [showShareQR, setShowShareQR] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -49,6 +50,15 @@ export function SettingsPanel({ onClose, onOpenSkinStudio, onOpenCheatsheet, ses
       action: () => {
         onClose();
         onOpenCheatsheet();
+      },
+    },
+    {
+      label: 'Claude Code',
+      icon: '\u{1F4DC}',
+      description: 'Claude Code shortcuts & commands',
+      action: () => {
+        onClose();
+        onOpenClaudeCheatsheet();
       },
     },
     {
