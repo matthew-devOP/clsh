@@ -1,5 +1,5 @@
 /**
- * Shared WebSocket message type definitions for clsh client-server protocol.
+ * Shared WebSocket message type definitions for mtwsh client-server protocol.
  */
 
 export type ClientMessage =

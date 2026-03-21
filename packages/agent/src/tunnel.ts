@@ -139,7 +139,7 @@ function getLocalIP(): string | null {
  */
 function createSSHTunnel(localPort: number): Promise<string> {
   return new Promise((resolve, reject) => {
-    const knownHostsPath = join(homedir(), '.clsh', 'known_hosts');
+    const knownHostsPath = join(homedir(), '.mtwsh', 'known_hosts');
     const ssh = spawn('ssh', [
       '-R', `80:localhost:${localPort}`,
       'nokey@localhost.run',
@@ -281,13 +281,13 @@ export function printAccessInfo(
   const r = '\x1b[0m';
 
   console.log('');
-  console.log(`${o}    ██████╗██╗     ███████╗██╗  ██╗${r}`);
-  console.log(`${o}   ██╔════╝██║     ██╔════╝██║  ██║${r}`);
-  console.log(`${o}   ██║     ██║     ███████╗███████║${r}`);
-  console.log(`${o}   ██║     ██║     ╚════██║██╔══██║${r}`);
-  console.log(`${o}   ╚██████╗███████╗███████║██║  ██║${r}`);
-  console.log(`${o}    ╚═════╝╚══════╝╚══════╝╚═╝  ╚═╝${r}`);
-  console.log(`${dim}              clsh.dev${r}`);
+  console.log(`${o}   ███╗   ███╗████████╗██╗    ██╗███████╗██╗  ██╗${r}`);
+  console.log(`${o}   ████╗ ████║╚══██╔══╝██║    ██║██╔════╝██║  ██║${r}`);
+  console.log(`${o}   ██╔████╔██║   ██║   ██║ █╗ ██║███████╗███████║${r}`);
+  console.log(`${o}   ██║╚██╔╝██║   ██║   ██║███╗██║╚════██║██╔══██║${r}`);
+  console.log(`${o}   ██║ ╚═╝ ██║   ██║   ╚███╔███╔╝███████║██║  ██║${r}`);
+  console.log(`${o}   ╚═╝     ╚═╝   ╚═╝    ╚══╝╚══╝ ╚══════╝╚═╝  ╚═╝${r}`);
+  console.log(`${dim}                mtwsh.dev${r}`);
   console.log('');
 
   qrcode.generate(authUrl, { small: true }, (code: string) => {

@@ -53,7 +53,7 @@ describe('JWT creation and verification', () => {
 
     const { payload } = await verifyJWT(token, secret);
     assert.equal(payload.authMethod, 'bootstrap');
-    assert.equal(payload.iss, 'clsh-agent');
+    assert.equal(payload.iss, 'mtwsh-agent');
     assert.ok(payload.jti, 'JWT should have a JTI');
     assert.ok(payload.exp, 'JWT should have expiry');
   });

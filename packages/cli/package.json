@@ -1,5 +1,5 @@
 {
-  "name": "clsh-dev",
+  "name": "mtwsh-dev",
   "version": "0.1.9",
   "description": "Your Mac, in your pocket. Real terminal on your phone.",
   "license": "MIT",
@@ -8,7 +8,7 @@
     "url": "https://github.com/my-claude-utils/clsh.git",
     "directory": "packages/cli"
   },
-  "homepage": "https://clsh.dev",
+  "homepage": "https://mtwsh.dev",
   "bugs": {
     "url": "https://github.com/my-claude-utils/clsh/issues"
   },
@@ -17,7 +17,7 @@
     "dist"
   ],
   "bin": {
-    "clsh-dev": "dist/index.js"
+    "mtwsh-dev": "dist/index.js"
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -29,8 +29,8 @@
     "test": "echo \"No tests yet\""
   },
   "dependencies": {
-    "@clsh/agent": "0.0.8",
-    "@clsh/web": "0.0.5"
+    "@mtwsh/agent": "0.0.8",
+    "@mtwsh/web": "0.0.5"
   },
   "devDependencies": {
     "tsx": "^4.19.0"

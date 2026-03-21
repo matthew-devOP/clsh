@@ -21,7 +21,7 @@ import {
 
 describe('TMUX_SOCKET', () => {
   it('is "clsh"', () => {
-    assert.equal(TMUX_SOCKET, 'clsh');
+    assert.equal(TMUX_SOCKET, 'mtwsh');
   });
 });
 
@@ -63,9 +63,9 @@ describe('ensureTmuxConfig', () => {
     assert.ok(typeof path === 'string' && path.length > 0, 'ensureTmuxConfig() must return a non-empty string');
   });
 
-  it('returns a path inside ~/.clsh/', () => {
+  it('returns a path inside ~/.mtwsh/', () => {
     const path = ensureTmuxConfig();
-    const expected = join(homedir(), '.clsh', 'tmux.conf');
+    const expected = join(homedir(), '.mtwsh', 'tmux.conf');
     assert.equal(path, expected);
   });
 
@@ -149,14 +149,14 @@ describe('listClshTmuxSessions', () => {
     }
   });
 
-  it('returns only entries starting with "clsh-"', () => {
+  it('returns only entries starting with "mtwsh-"', () => {
     const sessions = listClshTmuxSessions();
     for (const s of sessions) {
-      assert.ok(s.startsWith('clsh-'), `Session name "${s}" must start with "clsh-"`);
+      assert.ok(s.startsWith('clsh-'), `Session name "${s}" must start with "mtwsh-"`);
     }
   });
 
-  it('returns an empty array when there are no clsh sessions (safe fallback)', () => {
+  it('returns an empty array when there are no mtwsh sessions (safe fallback)', () => {
     // When the tmux server is not running for the clsh socket this must be []
     // The real implementation catches errors and returns [] — verify the contract
     // is satisfied by checking the result is at least an array (we cannot
@@ -210,7 +210,7 @@ describe('killTmuxSession', () => {
 // ---------------------------------------------------------------------------
 
 describe('killAllClshTmuxSessions', () => {
-  it('does not throw when there are no clsh sessions running', () => {
+  it('does not throw when there are no mtwsh sessions running', () => {
     assert.doesNotThrow(() => {
       killAllClshTmuxSessions();
     });

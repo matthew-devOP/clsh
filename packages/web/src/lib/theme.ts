@@ -1,7 +1,7 @@
 import type { ITheme } from '@xterm/xterm';
 
 /**
- * clsh terminal theme — dark background with orange cursor accent.
+ * mtwsh terminal theme — dark background with orange cursor accent.
  */
 export const CLSH_THEME: ITheme = {
   background: '#060606',

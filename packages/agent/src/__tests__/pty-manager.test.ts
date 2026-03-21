@@ -308,11 +308,11 @@ describe('shouldWrapInTmux() logic', () => {
       } catch {
         return; // tmux / node-pty unavailable
       }
-      // If a session was created it should have a tmuxName starting with "clsh-"
+      // If a session was created it should have a tmuxName starting with "mtwsh-"
       if (session.tmuxName !== null) {
         assert.ok(
-          session.tmuxName.startsWith('clsh-'),
-          `tmuxName should start with "clsh-", got "${session.tmuxName}"`,
+          session.tmuxName.startsWith('mtwsh-'),
+          `tmuxName should start with "mtwsh-", got "${session.tmuxName}"`,
         );
       }
     } finally {
@@ -320,7 +320,7 @@ describe('shouldWrapInTmux() logic', () => {
     }
   });
 
-  it('tmux shell type never gets a clsh- prefixed tmuxName (it manages tmux itself)', () => {
+  it('tmux shell type never gets a mtwsh- prefixed tmuxName (it manages tmux itself)', () => {
     const manager = makeManager({ tmuxEnabled: true, tmuxConfPath: null });
     try {
       let session;

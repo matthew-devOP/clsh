@@ -1,4 +1,4 @@
-// @clsh/agent -- entry point
+// @mtwsh/agent -- entry point
 // Starts the local server, PTY sessions, tunnel, and prints QR code
 
 import { randomUUID } from 'node:crypto';
@@ -30,9 +30,12 @@ function preventSleep(): (() => void) | null {
       stdio: 'ignore',
       detached: false,
     });
-    child.unref();
+    // Do NOT unref() — we want the child tracked so it dies with us
+    child.on('error', () => { /* ignore */ });
     console.log('  Sleep prevention active (caffeinate)');
-    return () => child.kill();
+    return () => {
+      try { child.kill('SIGTERM'); } catch { /* ignore */ }
+    };
   } catch {
     console.log('  Warning: could not start caffeinate — machine may sleep');
     return null;
@@ -83,12 +86,12 @@ export async function main(): Promise<void> {
   statements.insertBootstrapToken.run(tokenId, tokenHash);
 
   // 4. tmux session persistence (control mode -CC for scrollback support)
-  //    Falls back to raw PTY if tmux is not installed or CLSH_NO_TMUX=1
+  //    Falls back to raw PTY if tmux is not installed or MTWSH_NO_TMUX=1
   let tmuxEnabled = false;
   let tmuxConfPath: string | null = null;
 
   if (config.tmuxDisabled) {
-    console.log('  Session persistence disabled (CLSH_NO_TMUX=1)');
+    console.log('  Session persistence disabled (MTWSH_NO_TMUX=1)');
   } else if (!isTmuxAvailable()) {
     console.log('  Sessions are ephemeral (tmux not found — install tmux for session persistence)');
   } else {
@@ -151,7 +154,7 @@ export async function main(): Promise<void> {
   });
 
   // 13. Listen for Enter key to regenerate QR code with new one-time token.
-  //     Works in both TTY mode (npx clsh-dev) and piped mode (turbo / npm run dev).
+  //     Works in both TTY mode (npx mtwsh-dev) and piped mode (turbo / npm run dev).
   try {
     if (process.stdin.setRawMode) process.stdin.setRawMode(true);
   } catch { /* not a TTY — line-buffered input still works */ }
@@ -197,10 +200,10 @@ export async function main(): Promise<void> {
 }
 
 // Auto-run when this file is the direct entry point (e.g. `tsx src/index.ts` or `node dist/index.js`).
-// When imported by the CLI package, CLSH_CLI=1 is set so we skip auto-run.
-if (!process.env['CLSH_CLI']) {
+// When imported by the CLI package, MTWSH_CLI=1 is set so we skip auto-run.
+if (!process.env['MTWSH_CLI']) {
   main().catch((err: unknown) => {
-    console.error('Fatal error starting clsh agent:', err);
+    console.error('Fatal error starting mtwsh agent:', err);
     process.exit(1);
   });
 }

@@ -257,7 +257,7 @@ export function SettingsPanel({ onClose, onOpenSkinStudio, sessionCount, onLogou
         {/* Footer */}
         <div style={{ marginTop: 12, textAlign: 'center' }}>
           <span style={{ fontSize: 9, color: '#333' }}>
-            clsh v0.1.0 — your mac, in your pocket
+            mtwsh v0.1.0 — your mac, in your pocket
           </span>
         </div>
       </div>

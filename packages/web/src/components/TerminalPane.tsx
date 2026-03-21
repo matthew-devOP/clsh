@@ -100,13 +100,13 @@ export function TerminalPane({
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden">
       {label && (
-        <div className="flex h-7 shrink-0 items-center border-b border-clsh-border bg-clsh-surface px-3">
+        <div className="flex h-7 shrink-0 items-center border-b border-mtwsh-border bg-mtwsh-surface px-3">
           <span className="text-xs text-neutral-500">{label}</span>
         </div>
       )}
       <div
         ref={containerRef}
-        className="min-h-0 flex-1 bg-clsh-bg"
+        className="min-h-0 flex-1 bg-mtwsh-bg"
       />
     </div>
   );

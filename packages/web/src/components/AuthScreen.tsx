@@ -7,12 +7,12 @@ import { restoreLockState, setupPassword, enableLock } from '../lib/lock-screen'
 
 // Same logo as LockScreen
 const LOGO_LINES = [
-  ' \u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2557     \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2557  \u2588\u2588\u2557',
-  '\u2588\u2588\u2554\u2550\u2550\u2550\u2550\u255d\u2588\u2588\u2551     \u2588\u2588\u2554\u2550\u2550\u2550\u2550\u255d\u2588\u2588\u2551  \u2588\u2588\u2551',
-  '\u2588\u2588\u2551     \u2588\u2588\u2551     \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2551',
-  '\u2588\u2588\u2551     \u2588\u2588\u2551     \u255a\u2550\u2550\u2550\u2550\u2588\u2588\u2551\u2588\u2588\u2554\u2550\u2550\u2588\u2588\u2551',
-  '\u255a\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2551\u2588\u2588\u2551  \u2588\u2588\u2551',
-  ' \u255a\u2550\u2550\u2550\u2550\u2550\u255d\u255a\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u255a\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u255a\u2550\u255d  \u255a\u2550\u255d',
+  '\u2588\u2588\u2588\u2557   \u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2557    \u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2557  \u2588\u2588\u2557',
+  '\u2588\u2588\u2588\u2588\u2557 \u2588\u2588\u2588\u2588\u2551\u255a\u2550\u2550\u2588\u2588\u2554\u2550\u2550\u255d\u2588\u2588\u2551    \u2588\u2588\u2551\u2588\u2588\u2554\u2550\u2550\u2550\u2550\u255d\u2588\u2588\u2551  \u2588\u2588\u2551',
+  '\u2588\u2588\u2554\u2588\u2588\u2588\u2588\u2554\u2588\u2588\u2551   \u2588\u2588\u2551   \u2588\u2588\u2551 \u2588\u2557 \u2588\u2588\u2551\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2551',
+  '\u2588\u2588\u2551\u255a\u2588\u2588\u2554\u255d\u2588\u2588\u2551   \u2588\u2588\u2551   \u2588\u2588\u2551\u2588\u2588\u2588\u2557\u2588\u2588\u2551\u255a\u2550\u2550\u2550\u2550\u2588\u2588\u2551\u2588\u2588\u2554\u2550\u2550\u2588\u2588\u2551',
+  '\u2588\u2588\u2551 \u255a\u2550\u255d \u2588\u2588\u2551   \u2588\u2588\u2551   \u255a\u2588\u2588\u2588\u2554\u2588\u2588\u2588\u2554\u255d\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2551\u2588\u2588\u2551  \u2588\u2588\u2551',
+  '\u255a\u2550\u255d     \u255a\u2550\u255d   \u255a\u2550\u255d    \u255a\u2550\u2550\u255d\u255a\u2550\u2550\u255d \u255a\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u255a\u2550\u255d  \u255a\u2550\u255d',
 ];
 
 interface ServerStatus {
@@ -53,7 +53,7 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit }: AuthSc
   // After successful auth, restore local lock state so LockSetup is skipped
   const restoreAfterAuth = useCallback(async (pwd?: string) => {
     try {
-      const stored = localStorage.getItem('clsh_jwt');
+      const stored = localStorage.getItem('mtwsh_jwt');
       if (stored) {
         const resp = await fetch('/api/auth/lock/state', {
           headers: { 'Authorization': `Bearer ${stored}` },
@@ -176,8 +176,8 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit }: AuthSc
             {/* Password field */}
             <div className="space-y-3">
               {isMobile ? (
-                <div className="w-full rounded-md border border-clsh-orange bg-clsh-surface px-3 py-2.5 text-sm text-white">
-                  {password ? masked(password) : ''}<span className="animate-pulse text-clsh-orange">|</span>
+                <div className="w-full rounded-md border border-mtwsh-orange bg-mtwsh-surface px-3 py-2.5 text-sm text-white">
+                  {password ? masked(password) : ''}<span className="animate-pulse text-mtwsh-orange">|</span>
                 </div>
               ) : (
                 <input
@@ -190,13 +190,13 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit }: AuthSc
                   autoComplete="current-password"
                   autoFocus
                   disabled={auth.loading}
-                  className="w-full rounded-md border border-clsh-border bg-clsh-surface px-3 py-2.5 text-sm text-white placeholder-neutral-600 outline-none transition-colors focus:border-clsh-orange"
+                  className="w-full rounded-md border border-mtwsh-border bg-mtwsh-surface px-3 py-2.5 text-sm text-white placeholder-neutral-600 outline-none transition-colors focus:border-mtwsh-orange"
                 />
               )}
               <button
                 onClick={() => void handlePasswordSubmit()}
                 disabled={!password || auth.loading}
-                className="w-full rounded-md bg-clsh-orange px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full rounded-md bg-mtwsh-orange px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {auth.loading ? 'Connecting...' : 'Unlock'}
               </button>
@@ -222,7 +222,7 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit }: AuthSc
   // NO PASSWORD CONFIGURED → QR/token flow (first time or fallback)
   // ══════════════════════════════════════════════════════════════
   return (
-    <div className="relative h-full bg-clsh-bg overflow-hidden">
+    <div className="relative h-full bg-mtwsh-bg overflow-hidden">
       {showScanner && (
         <QRScanner
           onScan={(token) => void handleQRScan(token)}
@@ -233,7 +233,7 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit }: AuthSc
       <div className="flex h-full items-center justify-center px-4">
         <div className="w-full max-w-sm">
           <div className="mb-8 text-center">
-            <h1 className="text-2xl font-bold tracking-tight text-white">clsh</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-white">mtwsh</h1>
             <p className="mt-2 text-sm text-neutral-500">
               {isMobile ? 'Scan the QR code from your terminal' : 'Paste the token shown in your terminal'}
             </p>
@@ -254,7 +254,7 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit }: AuthSc
                 type="button"
                 onClick={() => setShowScanner(true)}
                 disabled={auth.loading}
-                className="flex w-full items-center justify-center gap-2 rounded-md bg-clsh-orange px-4 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-md bg-mtwsh-orange px-4 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" />
@@ -274,7 +274,7 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit }: AuthSc
 
               <div className="mt-8 text-center">
                 <a
-                  href="https://github.com/my-claude-utils/clsh"
+                  href="https://github.com/my-claude-utils/mtwsh"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-[13px] tracking-wide text-neutral-600 transition-colors hover:text-neutral-400"
@@ -300,14 +300,14 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit }: AuthSc
                       autoComplete="off"
                       autoFocus
                       disabled={auth.loading}
-                      className="w-full rounded-md border border-clsh-border bg-clsh-surface px-3 py-2.5 pr-20 text-sm text-white placeholder-neutral-600 outline-none transition-colors focus:border-clsh-orange"
+                      className="w-full rounded-md border border-mtwsh-border bg-mtwsh-surface px-3 py-2.5 pr-20 text-sm text-white placeholder-neutral-600 outline-none transition-colors focus:border-mtwsh-orange"
                     />
                     <div className="absolute right-2 flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => void handlePaste()}
                         disabled={auth.loading}
-                        className="rounded px-2 py-1 text-xs font-medium text-neutral-500 transition-colors hover:text-clsh-orange active:text-clsh-orange disabled:opacity-50"
+                        className="rounded px-2 py-1 text-xs font-medium text-neutral-500 transition-colors hover:text-mtwsh-orange active:text-mtwsh-orange disabled:opacity-50"
                         title="Paste from clipboard"
                       >
                         Paste
@@ -318,7 +318,7 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit }: AuthSc
                 <button
                   type="submit"
                   disabled={auth.loading || !bootstrapToken.trim()}
-                  className="w-full rounded-md bg-clsh-orange px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="w-full rounded-md bg-mtwsh-orange px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {auth.loading ? 'Connecting...' : 'Connect'}
                 </button>
@@ -335,7 +335,7 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit }: AuthSc
               )}
 
               <p className="mt-6 text-center text-xs text-neutral-600">
-                Run <code className="text-neutral-400">npx clsh-dev</code> on your Mac, then copy the one-time token from the terminal output.
+                Run <code className="text-neutral-400">npx mtwsh-dev</code> on your Mac, then copy the one-time token from the terminal output.
               </p>
             </>
           )}

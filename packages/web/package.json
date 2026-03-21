@@ -1,14 +1,14 @@
 {
-  "name": "@clsh/web",
+  "name": "@mtwsh/web",
   "version": "0.0.5",
-  "description": "clsh web frontend — terminal UI with MacBook Pro frame",
+  "description": "mtwsh web frontend — terminal UI with MacBook Pro frame",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/my-claude-utils/clsh.git",
     "directory": "packages/web"
   },
-  "homepage": "https://clsh.dev",
+  "homepage": "https://mtwsh.dev",
   "bugs": {
     "url": "https://github.com/my-claude-utils/clsh/issues"
   },

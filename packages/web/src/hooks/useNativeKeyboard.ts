@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 
-const STORAGE_KEY = 'clsh_native_keyboard';
+const STORAGE_KEY = 'mtwsh_native_keyboard';
 
 function load(): boolean {
   try {

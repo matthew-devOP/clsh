@@ -3,9 +3,9 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 
-const CLSH_DIR = join(homedir(), '.clsh');
-const CERT_PATH = join(CLSH_DIR, 'cert.pem');
-const KEY_PATH = join(CLSH_DIR, 'key.pem');
+const MTWSH_DIR = join(homedir(), '.mtwsh');
+const CERT_PATH = join(MTWSH_DIR, 'cert.pem');
+const KEY_PATH = join(MTWSH_DIR, 'key.pem');
 
 /**
  * Returns TLS credentials (cert + key) for the local HTTPS server.
@@ -27,7 +27,7 @@ export function getOrCreateTLSCredentials(): { cert: string; key: string } | nul
 
   // Generate self-signed cert with openssl
   try {
-    mkdirSync(CLSH_DIR, { recursive: true });
+    mkdirSync(MTWSH_DIR, { recursive: true });
 
     execFileSync('openssl', [
       'req', '-x509',
@@ -37,7 +37,7 @@ export function getOrCreateTLSCredentials(): { cert: string; key: string } | nul
       '-out', CERT_PATH,
       '-days', '365',
       '-nodes',
-      '-subj', '/CN=clsh-local',
+      '-subj', '/CN=mtwsh-local',
       '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1',
     ], { stdio: 'ignore' });
 

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 
-const DISMISS_KEY = 'clsh_pwa_banner_dismissed';
+const DISMISS_KEY = 'mtwsh_pwa_banner_dismissed';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;

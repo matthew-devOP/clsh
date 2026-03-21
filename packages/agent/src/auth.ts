@@ -61,7 +61,7 @@ export async function createSessionJWT(
     .setIssuedAt()
     .setExpirationTime('7d')
     .setJti(jti)
-    .setIssuer('clsh-agent')
+    .setIssuer('mtwsh-agent')
     .setSubject(claims.email ?? 'local')
     .sign(secretKey);
 }
@@ -85,7 +85,7 @@ export async function verifyJWT(
   const secretKey = new TextEncoder().encode(secret);
 
   const { payload } = await jwtVerify(token, secretKey, {
-    issuer: 'clsh-agent',
+    issuer: 'mtwsh-agent',
     algorithms: ['HS256'],
   });
 

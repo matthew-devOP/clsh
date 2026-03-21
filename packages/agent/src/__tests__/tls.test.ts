@@ -43,7 +43,7 @@ function generateCerts(dir: string): { certPath: string; keyPath: string } {
     '-out', certPath,
     '-days', '1',
     '-nodes',
-    '-subj', '/CN=clsh-test',
+    '-subj', '/CN=mtwsh-test',
     '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1',
   ], { stdio: 'ignore' });
 
@@ -83,7 +83,7 @@ function getOrCreateTLSCredentials(
       '-out', certPath,
       '-days', '365',
       '-nodes',
-      '-subj', '/CN=clsh-local',
+      '-subj', '/CN=mtwsh-local',
       '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1',
     ], { stdio: 'ignore' });
 
@@ -106,7 +106,7 @@ describe('getOrCreateTLSCredentials — return type', () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), 'clsh-tls-test-'));
+    tmpDir = mkdtempSync(join(tmpdir(), 'mtwsh-tls-test-'));
   });
 
   afterEach(() => {
@@ -141,7 +141,7 @@ describe('getOrCreateTLSCredentials — existing certs', () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), 'clsh-tls-test-'));
+    tmpDir = mkdtempSync(join(tmpdir(), 'mtwsh-tls-test-'));
   });
 
   afterEach(() => {
@@ -195,7 +195,7 @@ describe('getOrCreateTLSCredentials — generation', () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), 'clsh-tls-test-'));
+    tmpDir = mkdtempSync(join(tmpdir(), 'mtwsh-tls-test-'));
   });
 
   afterEach(() => {
@@ -222,7 +222,7 @@ describe('getOrCreateTLSCredentials — generation', () => {
   });
 
   it('creates the clsh directory if it does not exist', { skip: !opensslAvailable() }, () => {
-    const nested = join(tmpDir, 'nested', 'clsh');
+    const nested = join(tmpDir, 'nested', 'mtwsh');
     getOrCreateTLSCredentials(nested);
     assert.ok(existsSync(nested), 'Directory should be created recursively');
   });
@@ -242,7 +242,7 @@ describe('getOrCreateTLSCredentials — openssl unavailable', () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), 'clsh-tls-nowrite-'));
+    tmpDir = mkdtempSync(join(tmpdir(), 'mtwsh-tls-nowrite-'));
   });
 
   afterEach(() => {
@@ -298,7 +298,7 @@ describe('getOrCreateTLSCredentials — generation via temp dir', () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), 'clsh-tls-gen-'));
+    tmpDir = mkdtempSync(join(tmpdir(), 'mtwsh-tls-gen-'));
   });
 
   afterEach(() => {
@@ -353,7 +353,7 @@ describe('getOrCreateTLSCredentials — unreadable cert fallthrough (lines 23-25
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), 'clsh-tls-unreadable-'));
+    tmpDir = mkdtempSync(join(tmpdir(), 'mtwsh-tls-unreadable-'));
   });
 
   afterEach(() => {
@@ -395,7 +395,7 @@ describe('getOrCreateTLSCredentials — read-only directory error path', () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), 'clsh-tls-readonly-'));
+    tmpDir = mkdtempSync(join(tmpdir(), 'mtwsh-tls-readonly-'));
   });
 
   afterEach(() => {

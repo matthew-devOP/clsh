@@ -7,8 +7,8 @@ import { useState, useEffect, useCallback } from 'react';
 import type { SkinId, PerKeyColors } from '../lib/types';
 import { DEFAULT_CUSTOM_COLORS, GAMER_RGB_HUES } from '../lib/skins';
 
-const SKIN_KEY = 'clsh_skin';
-const PER_KEY_KEY = 'clsh_per_key';
+const SKIN_KEY = 'mtwsh_skin';
+const PER_KEY_KEY = 'mtwsh_per_key';
 
 function loadSkin(): SkinId {
   try {

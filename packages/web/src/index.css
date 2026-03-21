@@ -1,10 +1,10 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-clsh-orange: #f97316;
-  --color-clsh-bg: #060606;
-  --color-clsh-surface: #0a0a0a;
-  --color-clsh-border: #1a1a1a;
+  --color-mtwsh-orange: #f97316;
+  --color-mtwsh-bg: #060606;
+  --color-mtwsh-surface: #0a0a0a;
+  --color-mtwsh-border: #1a1a1a;
 }
 
 @keyframes notch-pulse {
@@ -16,7 +16,7 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background: var(--color-clsh-bg);
+  background: var(--color-mtwsh-bg);
   font-family:
     'SF Mono',
     'Fira Code',

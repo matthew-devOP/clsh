@@ -79,7 +79,7 @@ export function updateAllowedOrigins(port: number, tunnelUrl?: string, webPort?:
 }
 
 /**
- * Finds the @clsh/web dist directory by probing multiple candidate paths.
+ * Finds the @mtwsh/web dist directory by probing multiple candidate paths.
  * Works both in the monorepo (sibling package) and when installed via npm.
  */
 function findWebDist(): string | null {
@@ -88,13 +88,13 @@ function findWebDist(): string | null {
     join(import.meta.dirname, '..', '..', 'web', 'dist'),
   ];
 
-  // npm install: resolve @clsh/web package and find its dist/
+  // npm install: resolve @mtwsh/web package and find its dist/
   try {
     const require = createRequire(import.meta.url);
-    const webPkg = require.resolve('@clsh/web/package.json');
+    const webPkg = require.resolve('@mtwsh/web/package.json');
     candidates.push(join(dirname(webPkg), 'dist'));
   } catch {
-    // @clsh/web not resolvable as a dependency — that's fine in monorepo
+    // @mtwsh/web not resolvable as a dependency — that's fine in monorepo
   }
 
   for (const candidate of candidates) {

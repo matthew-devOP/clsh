@@ -22,10 +22,10 @@ export interface AgentConfig {
    *  If unset, auto-detects (tailscale → ngrok → ssh → local). */
   tunnelMethod: 'tailscale' | 'ngrok' | 'ssh' | 'local' | undefined;
   dbPath: string;
-  /** Set CLSH_NO_TMUX=1 to disable tmux session persistence even when tmux is available. */
+  /** Set MTWSH_NO_TMUX=1 to disable tmux session persistence even when tmux is available. */
   tmuxDisabled: boolean;
   /** Resolved default shell for new terminal sessions.
-   *  Set CLSH_SHELL=bash|zsh to override; otherwise auto-detected at startup. */
+   *  Set MTWSH_SHELL=bash|zsh to override; otherwise auto-detected at startup. */
   defaultShell: DefaultableShell;
 }
 
@@ -93,12 +93,12 @@ function loadDotEnv(): void {
 }
 
 /**
- * Reads ~/.clsh/config.json if it exists.
+ * Reads ~/.mtwsh/config.json if it exists.
  * Returns parsed config or empty object.
  */
 function loadConfigFile(): ClshConfigFile {
   try {
-    const configPath = join(homedir(), '.clsh', 'config.json');
+    const configPath = join(homedir(), '.mtwsh', 'config.json');
     const content = readFileSync(configPath, 'utf-8');
     return JSON.parse(content) as ClshConfigFile;
   } catch {
@@ -111,13 +111,13 @@ function getEnv(key: string): string | undefined {
 }
 
 /**
- * Returns a persistent JWT secret stored at ~/.clsh/jwt_secret.
+ * Returns a persistent JWT secret stored at ~/.mtwsh/jwt_secret.
  * Generated once on first run; reused on every subsequent restart so
  * the phone's stored JWT stays valid across `npm run dev` restarts.
  * Override with JWT_SECRET env var if needed.
  */
-function getOrCreateJwtSecret(clshDir: string): string {
-  const secretPath = join(clshDir, 'jwt_secret');
+function getOrCreateJwtSecret(mtwshDir: string): string {
+  const secretPath = join(mtwshDir, 'jwt_secret');
   if (existsSync(secretPath)) {
     try {
       const stored = readFileSync(secretPath, 'utf-8').trim();
@@ -126,7 +126,7 @@ function getOrCreateJwtSecret(clshDir: string): string {
   }
   const secret = randomBytes(32).toString('base64url');
   try {
-    mkdirSync(clshDir, { recursive: true });
+    mkdirSync(mtwshDir, { recursive: true });
     writeFileSync(secretPath, secret, { mode: 0o600 }); // owner-readable only
   } catch { /* ignore write errors */ }
   return secret;
@@ -149,23 +149,23 @@ function shellExists(shell: string): boolean {
 
 /**
  * Resolves the default shell for new terminal sessions.
- * Priority: CLSH_SHELL env var > auto-detect (zsh > bash).
+ * Priority: MTWSH_SHELL env var > auto-detect (zsh > bash).
  * Returns the shell and the source for startup logging.
  */
 function detectDefaultShell(): { shell: DefaultableShell; source: string } {
-  const override = getEnv('CLSH_SHELL');
+  const override = getEnv('MTWSH_SHELL');
   if (override) {
     if (!isDefaultableShell(override)) {
       throw new Error(
-        `Invalid CLSH_SHELL value: "${override}". Valid options: ${DEFAULTABLE_SHELLS.join(', ')}`,
+        `Invalid MTWSH_SHELL value: "${override}". Valid options: ${DEFAULTABLE_SHELLS.join(', ')}`,
       );
     }
     if (!shellExists(override)) {
       throw new Error(
-        `CLSH_SHELL is set to "${override}" but it is not installed. Install it or choose another shell.`,
+        `MTWSH_SHELL is set to "${override}" but it is not installed. Install it or choose another shell.`,
       );
     }
-    return { shell: override, source: 'CLSH_SHELL' };
+    return { shell: override, source: 'MTWSH_SHELL' };
   }
 
   for (const candidate of DEFAULTABLE_SHELLS) {
@@ -180,12 +180,12 @@ function detectDefaultShell(): { shell: DefaultableShell; source: string } {
 }
 
 export function loadConfig(): AgentConfig {
-  // Priority: env vars > .env > ~/.clsh/config.json > defaults
+  // Priority: env vars > .env > ~/.mtwsh/config.json > defaults
   loadDotEnv();
   const fileConfig = loadConfigFile();
 
-  const clshDir = join(homedir(), '.clsh');
-  const defaultDbPath = join(clshDir, 'clsh.db');
+  const mtwshDir = join(homedir(), '.mtwsh');
+  const defaultDbPath = join(mtwshDir, 'mtwsh.db');
   const port = parseInt(getEnv('PORT') ?? (fileConfig.port != null ? String(fileConfig.port) : '4030'), 10);
   const { shell: defaultShell, source: shellSource } = detectDefaultShell();
   console.log(`  Default shell: ${defaultShell} (${shellSource})`);
@@ -193,12 +193,12 @@ export function loadConfig(): AgentConfig {
   return {
     port,
     webPort: parseInt(getEnv('WEB_PORT') ?? String(port), 10),
-    jwtSecret: getEnv('JWT_SECRET') ?? getOrCreateJwtSecret(clshDir),
+    jwtSecret: getEnv('JWT_SECRET') ?? getOrCreateJwtSecret(mtwshDir),
     tunnelMethod: getEnv('TUNNEL') as AgentConfig['tunnelMethod'],
     ngrokAuthtoken: getEnv('NGROK_AUTHTOKEN') ?? fileConfig.ngrokAuthtoken,
     ngrokStaticDomain: getEnv('NGROK_STATIC_DOMAIN') ?? fileConfig.ngrokStaticDomain,
     dbPath: getEnv('DB_PATH') ?? defaultDbPath,
-    tmuxDisabled: getEnv('CLSH_NO_TMUX') === '1',
+    tmuxDisabled: getEnv('MTWSH_NO_TMUX') === '1',
     defaultShell,
   };
 }

@@ -16,7 +16,7 @@ interface AuthReturn {
   handleUnauthorized: () => void;
 }
 
-const SESSION_KEY = 'clsh_jwt';
+const SESSION_KEY = 'mtwsh_jwt';
 const STORAGE = localStorage; // persists across PWA close/reopen (sessionStorage did not)
 
 const INITIAL_STATE: AuthState = {

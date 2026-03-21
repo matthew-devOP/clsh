@@ -1,7 +1,7 @@
 // Lock screen utilities — WebAuthn (Face ID / Touch ID) + password fallback
 // All client-side, no server roundtrip needed.
 
-const PREFIX = 'clsh_lock_';
+const PREFIX = 'mtwsh_lock_';
 const KEY_CREDENTIAL = `${PREFIX}credential`;
 const KEY_USER_ID = `${PREFIX}user_id`;
 const KEY_ENABLED = `${PREFIX}enabled`;
@@ -99,11 +99,11 @@ export async function registerBiometric(): Promise<boolean> {
 
     const credential = (await navigator.credentials.create({
       publicKey: {
-        rp: { name: 'clsh' },
+        rp: { name: 'mtwsh' },
         user: {
           id: userId as unknown as BufferSource,
-          name: 'clsh-user',
-          displayName: 'clsh user',
+          name: 'mtwsh-user',
+          displayName: 'mtwsh user',
         },
         challenge,
         pubKeyCredParams: [

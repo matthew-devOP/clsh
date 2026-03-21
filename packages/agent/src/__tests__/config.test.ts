@@ -139,7 +139,7 @@ describe('loadConfig — environment variable overrides', () => {
   // Keys we mutate in every test; we save/restore them as a group.
   const WATCHED_KEYS = [
     'PORT', 'WEB_PORT', 'JWT_SECRET', 'TUNNEL', 'NGROK_AUTHTOKEN',
-    'NGROK_STATIC_DOMAIN', 'DB_PATH', 'CLSH_NO_TMUX', 'CLSH_SHELL',
+    'NGROK_STATIC_DOMAIN', 'DB_PATH', 'MTWSH_NO_TMUX', 'MTWSH_SHELL',
   ];
 
   let restoreEnv: () => void;
@@ -221,29 +221,29 @@ describe('loadConfig — environment variable overrides', () => {
 
   it('DB_PATH env var overrides default db path', async () => {
     process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
-    process.env['DB_PATH'] = '/tmp/test-clsh.db';
+    process.env['DB_PATH'] = '/tmp/test-mtwsh.db';
     const loadConfig = await getLoadConfig();
     const cfg = loadConfig();
-    assert.equal(cfg.dbPath, '/tmp/test-clsh.db');
+    assert.equal(cfg.dbPath, '/tmp/test-mtwsh.db');
   });
 
-  it('CLSH_NO_TMUX=1 sets tmuxDisabled to true', async () => {
+  it('MTWSH_NO_TMUX=1 sets tmuxDisabled to true', async () => {
     process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
-    process.env['CLSH_NO_TMUX'] = '1';
+    process.env['MTWSH_NO_TMUX'] = '1';
     const loadConfig = await getLoadConfig();
     const cfg = loadConfig();
     assert.ok(cfg.tmuxDisabled);
   });
 
-  it('CLSH_NO_TMUX=0 leaves tmuxDisabled false', async () => {
+  it('MTWSH_NO_TMUX=0 leaves tmuxDisabled false', async () => {
     process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
-    process.env['CLSH_NO_TMUX'] = '0';
+    process.env['MTWSH_NO_TMUX'] = '0';
     const loadConfig = await getLoadConfig();
     const cfg = loadConfig();
     assert.ok(!cfg.tmuxDisabled);
   });
 
-  it('tmuxDisabled is false when CLSH_NO_TMUX is unset', async () => {
+  it('tmuxDisabled is false when MTWSH_NO_TMUX is unset', async () => {
     process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
     const loadConfig = await getLoadConfig();
     const cfg = loadConfig();
@@ -273,19 +273,19 @@ describe('loadConfig — environment variable overrides', () => {
     assert.ok(['bash', 'zsh'].includes(cfg.defaultShell), `Unexpected shell: ${cfg.defaultShell}`);
   });
 
-  it('CLSH_SHELL=bash sets defaultShell to bash when bash is available', async () => {
+  it('MTWSH_SHELL=bash sets defaultShell to bash when bash is available', async () => {
     process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
-    process.env['CLSH_SHELL'] = 'bash';
+    process.env['MTWSH_SHELL'] = 'bash';
     const loadConfig = await getLoadConfig();
     const cfg = loadConfig();
     assert.equal(cfg.defaultShell, 'bash');
   });
 
-  it('CLSH_SHELL with invalid value throws', async () => {
+  it('MTWSH_SHELL with invalid value throws', async () => {
     process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
-    process.env['CLSH_SHELL'] = 'fish';
+    process.env['MTWSH_SHELL'] = 'fish';
     const loadConfig = await getLoadConfig();
-    assert.throws(() => loadConfig(), /Invalid CLSH_SHELL/);
+    assert.throws(() => loadConfig(), /Invalid MTWSH_SHELL/);
   });
 
   it('ngrokAuthtoken is undefined when not set', async () => {
@@ -313,7 +313,7 @@ describe('getOrCreateJwtSecret (logic)', () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), 'clsh-test-jwt-'));
+    tmpDir = mkdtempSync(join(tmpdir(), 'mtwsh-test-jwt-'));
   });
 
   afterEach(() => {
@@ -369,7 +369,7 @@ describe('getOrCreateJwtSecret (logic)', () => {
   });
 
   it('two fresh directories produce different secrets', () => {
-    const dir2 = mkdtempSync(join(tmpdir(), 'clsh-test-jwt2-'));
+    const dir2 = mkdtempSync(join(tmpdir(), 'mtwsh-test-jwt2-'));
     try {
       const a = getOrCreateJwtSecret(tmpDir);
       const b = getOrCreateJwtSecret(dir2);
@@ -431,7 +431,7 @@ describe('getOrCreateJwtSecret — write error handling', () => {
   }
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), 'clsh-test-write-err-'));
+    tmpDir = mkdtempSync(join(tmpdir(), 'mtwsh-test-write-err-'));
   });
 
   afterEach(() => {
@@ -489,11 +489,11 @@ describe('getOrCreateJwtSecret — write error handling', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Tests: detectDefaultShell — CLSH_SHELL set to valid but missing shell
+// Tests: detectDefaultShell — MTWSH_SHELL set to valid but missing shell
 // ---------------------------------------------------------------------------
 
-describe('detectDefaultShell — CLSH_SHELL edge cases via loadConfig', () => {
-  const WATCHED_KEYS = ['JWT_SECRET', 'CLSH_SHELL', 'PORT'];
+describe('detectDefaultShell — MTWSH_SHELL edge cases via loadConfig', () => {
+  const WATCHED_KEYS = ['JWT_SECRET', 'MTWSH_SHELL', 'PORT'];
   let restoreEnv: () => void;
 
   beforeEach(() => {
@@ -510,23 +510,23 @@ describe('detectDefaultShell — CLSH_SHELL edge cases via loadConfig', () => {
     return mod.loadConfig;
   }
 
-  it('throws when CLSH_SHELL is a valid name but the binary is not installed', async () => {
+  it('throws when MTWSH_SHELL is a valid name but the binary is not installed', async () => {
     // We cannot easily remove bash/zsh from the system, but we CAN test that
-    // an invalid shell name (fish) triggers the "Invalid CLSH_SHELL" path.
+    // an invalid shell name (fish) triggers the "Invalid MTWSH_SHELL" path.
     // The "not installed" path (lines 164-167) requires a valid name that is
     // absent — we simulate this by checking the error message contract:
     // if fish were valid but missing the message would be "not installed".
     // Here we verify the invalid-name path still throws as expected.
     process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
-    process.env['CLSH_SHELL'] = 'fish'; // not in DEFAULTABLE_SHELLS
+    process.env['MTWSH_SHELL'] = 'fish'; // not in DEFAULTABLE_SHELLS
     const loadConfig = await getLoadConfig();
     assert.throws(
       () => loadConfig(),
-      (err: Error) => err.message.includes('Invalid CLSH_SHELL'),
+      (err: Error) => err.message.includes('Invalid MTWSH_SHELL'),
     );
   });
 
-  it('auto-detects a supported shell when CLSH_SHELL is unset', async () => {
+  it('auto-detects a supported shell when MTWSH_SHELL is unset', async () => {
     process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
     const loadConfig = await getLoadConfig();
     const cfg = loadConfig();
@@ -536,7 +536,7 @@ describe('detectDefaultShell — CLSH_SHELL edge cases via loadConfig', () => {
     );
   });
 
-  it('CLSH_SHELL=zsh sets defaultShell to zsh when zsh is available', async () => {
+  it('MTWSH_SHELL=zsh sets defaultShell to zsh when zsh is available', async () => {
     const { execFileSync } = await import('node:child_process');
     let zshAvailable = false;
     try {
@@ -547,7 +547,7 @@ describe('detectDefaultShell — CLSH_SHELL edge cases via loadConfig', () => {
     if (!zshAvailable) return; // skip if zsh absent in CI
 
     process.env['JWT_SECRET'] = 'test-secret-at-least-11-chars';
-    process.env['CLSH_SHELL'] = 'zsh';
+    process.env['MTWSH_SHELL'] = 'zsh';
     const loadConfig = await getLoadConfig();
     const cfg = loadConfig();
     assert.equal(cfg.defaultShell, 'zsh');
@@ -560,7 +560,7 @@ describe('detectDefaultShell — CLSH_SHELL edge cases via loadConfig', () => {
 
 describe('loadConfigFile — config file loading edge cases', () => {
   // loadConfigFile reads ~/.clsh/config.json.  We test the observable effect
-  // through the pure-logic reimplementation below so we don't pollute ~/.clsh.
+  // through the pure-logic reimplementation below so we don't pollute ~/.mtwsh.
 
   function loadConfigFile(configPath: string): Record<string, unknown> {
     try {
@@ -574,7 +574,7 @@ describe('loadConfigFile — config file loading edge cases', () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), 'clsh-test-cfg-'));
+    tmpDir = mkdtempSync(join(tmpdir(), 'mtwsh-test-cfg-'));
   });
 
   afterEach(() => {
