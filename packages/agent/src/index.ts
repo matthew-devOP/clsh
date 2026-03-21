@@ -101,8 +101,10 @@ export async function main(): Promise<void> {
   }
 
   // 5. Create HTTP(S) + WebSocket server
-  // Generate self-signed TLS cert for local Wi-Fi mode (HTTPS even without tunnel)
-  const tlsCredentials = getOrCreateTLSCredentials();
+  // Only use self-signed TLS for local Wi-Fi mode (when no tunnel provides HTTPS).
+  // When Tailscale/ngrok/SSH handles HTTPS, we serve plain HTTP on localhost.
+  const useLocalTLS = config.tunnelMethod === 'local';
+  const tlsCredentials = useLocalTLS ? getOrCreateTLSCredentials() : null;
   const auditStatements = initAuditLog(db);
   const { httpServer, wss } = createAppServer(config, statements, tlsCredentials, auditStatements);
 
