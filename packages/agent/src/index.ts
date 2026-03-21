@@ -128,9 +128,13 @@ export async function main(): Promise<void> {
     console.log(`  Agent running on port ${String(actualPort)} (${String(config.port)} was busy)`);
   }
 
-  // 9. Create tunnel — tries ngrok → SSH (localhost.run) → local network IP
-  // If WEB_PORT was explicitly set (dev mode), tunnel to that; otherwise tunnel to the actual agent port
+  // 9. Create tunnel — default: Tailscale (private network). Use TUNNEL=ngrok|ssh|local to override.
   const tunnelPort = config.webPort !== config.port ? config.webPort : actualPort;
+  if (!config.tunnelMethod) {
+    console.log('  Connecting via Tailscale (private network)...');
+  } else {
+    console.log(`  Tunnel mode: ${config.tunnelMethod}`);
+  }
   const tunnel = await createTunnel(tunnelPort, config.ngrokAuthtoken, config.ngrokStaticDomain, config.tunnelMethod, !!tlsCredentials);
 
   // 10. Set allowed origins for CORS and WebSocket origin checks

@@ -207,43 +207,27 @@ export async function createTunnel(
   savedConfig = { port, ngrokAuthtoken, ngrokStaticDomain, forcedMethod, hasTLS };
   tunnelDead = false;
 
-  // 0. Tailscale — private network, permanent URL, valid HTTPS
-  if (forcedMethod === 'tailscale' || (forcedMethod !== 'ngrok' && forcedMethod !== 'ssh' && forcedMethod !== 'local')) {
-    try {
-      if (await isTailscaleAvailable()) {
-        const url = await startTailscaleServe(port);
-        currentTunnel = { url, method: 'tailscale' };
-        return currentTunnel;
-      }
-    } catch {
-      // Tailscale failed — try next method
-    }
-    if (forcedMethod === 'tailscale') {
-      console.warn('  Tailscale requested but not available, falling back to local');
-    }
+  // ── Explicit method: no fallback chain ──
+  // When TUNNEL= is set, use ONLY that method. Fail hard if it doesn't work.
+
+  if (forcedMethod === 'ngrok') {
+    if (!ngrokAuthtoken) throw new Error('TUNNEL=ngrok requires NGROK_AUTHTOKEN');
+    const ngrokOpts: Parameters<typeof ngrok.forward>[0] = { addr: port, authtoken: ngrokAuthtoken };
+    if (ngrokStaticDomain) ngrokOpts.domain = ngrokStaticDomain;
+    const listener = await ngrok.forward(ngrokOpts);
+    activeNgrokListener = listener;
+    const url = listener.url();
+    if (!url) throw new Error('ngrok returned no URL');
+    currentTunnel = { url, method: 'ngrok' };
+    return currentTunnel;
   }
 
-  // 1. ngrok — best reliability, optional free-account token
-  if (forcedMethod !== 'ssh' && forcedMethod !== 'local' && forcedMethod !== 'tailscale' && ngrokAuthtoken) {
-    try {
-      const ngrokOpts: Parameters<typeof ngrok.forward>[0] = {
-        addr: port,
-        authtoken: ngrokAuthtoken,
-      };
-      if (ngrokStaticDomain) ngrokOpts.domain = ngrokStaticDomain;
-      const listener = await ngrok.forward(ngrokOpts);
-      activeNgrokListener = listener;
-      const url = listener.url();
-      if (url) {
-        currentTunnel = { url, method: 'ngrok' };
-        return currentTunnel;
-      }
-    } catch {
-      // ngrok failed — try SSH
-    }
+  if (forcedMethod === 'ssh') {
+    const url = await createSSHTunnel(port);
+    currentTunnel = { url, method: 'ssh' };
+    return currentTunnel;
   }
 
-  // 2. localhost.run via SSH (pre-installed on macOS, no account needed)
   if (forcedMethod === 'local') {
     const localIp = getLocalIP();
     const proto = hasTLS ? 'https' : 'http';
@@ -251,15 +235,22 @@ export async function createTunnel(
     currentTunnel = { url, method: 'local' };
     return currentTunnel;
   }
+
+  // ── Default: Tailscale (no fallback) ──
+  // Tailscale is the primary method. If it fails, fall back to local only.
   try {
-    const url = await createSSHTunnel(port);
-    currentTunnel = { url, method: 'ssh' };
-    return currentTunnel;
+    if (await isTailscaleAvailable()) {
+      const url = await startTailscaleServe(port);
+      currentTunnel = { url, method: 'tailscale' };
+      return currentTunnel;
+    }
   } catch {
-    // SSH failed — fall back to local
+    // Tailscale serve failed
   }
 
-  // 3. Local network — works on same Wi-Fi, no internet required
+  // Fallback to local Wi-Fi if Tailscale is not available
+  console.warn('  Tailscale not available — falling back to local Wi-Fi');
+  console.warn('  Use TUNNEL=ngrok or TUNNEL=ssh for remote access without Tailscale');
   const localIp = getLocalIP();
   const proto = hasTLS ? 'https' : 'http';
   const url = localIp ? `${proto}://${localIp}:${port}` : `${proto}://localhost:${port}`;
