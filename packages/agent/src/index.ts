@@ -163,8 +163,8 @@ export async function main(): Promise<void> {
   process.stdin.resume();
   process.stdin.on('data', (key: Buffer) => {
     const ch = key[0];
-    // Ctrl+C (raw mode only)
-    if (ch === 3) {
+    // Ctrl+C or 'q' → graceful shutdown
+    if (ch === 3 || ch === 113 /* q */ || ch === 81 /* Q */) {
       process.kill(process.pid, 'SIGINT');
       return;
     }
@@ -182,8 +182,12 @@ export async function main(): Promise<void> {
   });
   {
     const dim = '\x1b[2m';
+    const o = '\x1b[38;5;208m';
     const r = '\x1b[0m';
-    console.log(`${dim}  Press Enter to generate a new QR code${r}`);
+    console.log(`${dim}  Commands:${r}`);
+    console.log(`${dim}    ${o}Enter${r}${dim} — generate new QR code${r}`);
+    console.log(`${dim}    ${o}q${r}${dim}     — quit (clean shutdown)${r}`);
+    console.log(`${dim}    ${o}Ctrl+C${r}${dim} — quit (clean shutdown)${r}`);
     console.log('');
   }
 
