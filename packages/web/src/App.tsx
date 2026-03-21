@@ -21,7 +21,7 @@ import type { View } from './lib/types';
 export function App() {
   const { auth, authenticateWithBootstrap, authenticateWithPassword, logout, handleUnauthorized } = useAuth();
   const { sessions, wsClient, messageBus, createSession, closeSession, getSessionOutput, setSessionSnapshot, renameSession, status: wsStatus } = useSessionManager(auth, handleUnauthorized);
-  const { skin, setSkin, perKeyColors, setPerKeyColors } = useSkin();
+  const { skin, setSkin, perKeyColors, setPerKeyColors, keyboardVersion, setKeyboardVersion } = useSkin();
   const { nativeKeyboard, setNativeKeyboard } = useNativeKeyboard();
   const { isLocked, needsSetup, biometricAvailable, hasBiometric, unlock, completeLockSetup } = useLockScreen(auth.isAuthenticated);
 
@@ -161,6 +161,7 @@ export function App() {
           skin={skin}
           perKeyColors={perKeyColors}
           nativeKeyboard={nativeKeyboard}
+          keyboardVersion={keyboardVersion}
         />
         {settingsOpen && (
           <SettingsPanel
@@ -170,6 +171,8 @@ export function App() {
             onOpenClaudeCheatsheet={() => setClaudeCheatsheetOpen(true)}
             sessionCount={sessions.length}
             onLogout={logout}
+            keyboardVersion={keyboardVersion}
+            onSetKeyboardVersion={setKeyboardVersion}
           />
         )}
       </>
@@ -206,6 +209,8 @@ export function App() {
             onOpenClaudeCheatsheet={() => setClaudeCheatsheetOpen(true)}
             sessionCount={sessions.length}
             onLogout={logout}
+            keyboardVersion={keyboardVersion}
+            onSetKeyboardVersion={setKeyboardVersion}
           />
         )}
       </>

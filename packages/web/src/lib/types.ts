@@ -23,6 +23,10 @@ export interface Session {
 
 export type View = 'grid' | 'terminal' | 'skin-studio';
 
+// ── Keyboard Version ──────────────────────────────────────────────────────────
+
+export type KeyboardVersion = 'v1' | 'v2';
+
 // ── Keyboard Skins ────────────────────────────────────────────────────────────
 
 export type SkinId =
@@ -82,6 +86,7 @@ export interface TerminalViewProps {
   skin: SkinId;
   perKeyColors: PerKeyColors;
   nativeKeyboard: boolean;
+  keyboardVersion: KeyboardVersion;
 }
 
 export interface MacBookKeyboardProps {

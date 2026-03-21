@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import type { KeyboardVersion } from '../lib/types';
 
 interface SettingsPanelProps {
   onClose: () => void;
@@ -7,6 +8,8 @@ interface SettingsPanelProps {
   onOpenClaudeCheatsheet: () => void;
   sessionCount: number;
   onLogout?: () => void;
+  keyboardVersion: KeyboardVersion;
+  onSetKeyboardVersion: (v: KeyboardVersion) => void;
 }
 
 interface QuickCommand {
@@ -16,7 +19,7 @@ interface QuickCommand {
   action: () => void;
 }
 
-export function SettingsPanel({ onClose, onOpenSkinStudio, onOpenCheatsheet, onOpenClaudeCheatsheet, sessionCount, onLogout }: SettingsPanelProps) {
+export function SettingsPanel({ onClose, onOpenSkinStudio, onOpenCheatsheet, onOpenClaudeCheatsheet, sessionCount, onLogout, keyboardVersion, onSetKeyboardVersion }: SettingsPanelProps) {
   const [showShareQR, setShowShareQR] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -159,6 +162,40 @@ export function SettingsPanel({ onClose, onOpenSkinStudio, onOpenCheatsheet, onO
           >
             <div style={{ fontSize: 18, fontWeight: 700, color: '#ccc' }}>v0.1</div>
             <div style={{ fontSize: 9, color: '#555', marginTop: 2 }}>VERSION</div>
+          </div>
+        </div>
+
+        {/* Keyboard Version selector */}
+        <div style={{ marginBottom: 16 }}>
+          <div style={{ fontSize: 10, color: '#555', letterSpacing: '0.08em', marginBottom: 8 }}>
+            KEYBOARD VERSION
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {(['v1', 'v2'] as const).map((v) => {
+              const isActive = keyboardVersion === v;
+              return (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => onSetKeyboardVersion(v)}
+                  style={{
+                    flex: 1,
+                    padding: '8px 12px',
+                    background: isActive ? 'rgba(249,115,22,0.1)' : '#161616',
+                    border: `1px solid ${isActive ? '#f97316' : '#222'}`,
+                    borderRadius: 8,
+                    color: isActive ? '#f97316' : '#666',
+                    fontSize: 12,
+                    fontFamily: 'JetBrains Mono, monospace',
+                    fontWeight: isActive ? 700 : 400,
+                    cursor: 'pointer',
+                    textAlign: 'center',
+                  }}
+                >
+                  {v === 'v1' ? 'V1 Classic' : 'V2 Apple'}{isActive ? ' ✓' : ''}
+                </button>
+              );
+            })}
           </div>
         </div>
 

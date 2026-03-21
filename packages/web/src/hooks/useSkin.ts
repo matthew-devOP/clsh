@@ -4,11 +4,12 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
-import type { SkinId, PerKeyColors } from '../lib/types';
+import type { SkinId, PerKeyColors, KeyboardVersion } from '../lib/types';
 import { DEFAULT_CUSTOM_COLORS, GAMER_RGB_HUES } from '../lib/skins';
 
 const SKIN_KEY = 'mtwsh_skin';
 const PER_KEY_KEY = 'mtwsh_per_key';
+const KB_VERSION_KEY = 'mtwsh_keyboard_version';
 
 function loadSkin(): SkinId {
   try {
@@ -58,6 +59,9 @@ function loadPerKeyColors(): PerKeyColors {
 export function useSkin() {
   const [skin, setSkinState] = useState<SkinId>(loadSkin);
   const [perKeyColors, setPerKeyColorsState] = useState<PerKeyColors>(loadPerKeyColors);
+  const [keyboardVersion, setKeyboardVersionState] = useState<KeyboardVersion>(() => {
+    try { return (localStorage.getItem(KB_VERSION_KEY) as KeyboardVersion) ?? 'v2'; } catch { return 'v2'; }
+  });
 
   const setSkin = useCallback((newSkin: SkinId) => {
     setSkinState(newSkin);
@@ -87,10 +91,15 @@ export function useSkin() {
     }
   }, []);
 
+  const setKeyboardVersion = useCallback((v: KeyboardVersion) => {
+    setKeyboardVersionState(v);
+    try { localStorage.setItem(KB_VERSION_KEY, v); } catch {}
+  }, []);
+
   // Apply skin to document element via data-skin attribute
   useEffect(() => {
     document.documentElement.setAttribute('data-skin', skin);
   }, [skin]);
 
-  return { skin, setSkin, perKeyColors, setPerKeyColors } as const;
+  return { skin, setSkin, perKeyColors, setPerKeyColors, keyboardVersion, setKeyboardVersion } as const;
 }

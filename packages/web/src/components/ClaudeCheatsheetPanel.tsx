@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback } from 'react';
 import { CLAUDE_CHEATSHEET } from '../lib/claude-cheatsheet';
 import type { CheatsheetSection, CheatsheetCommand } from '../lib/cheatsheet';
+import { setAppClipboard } from '../lib/app-clipboard';
 
 const PINNED_KEY = 'mtwsh_pinned_claude_commands';
 
@@ -45,6 +46,7 @@ export function ClaudeCheatsheetPanel({ onClose }: ClaudeCheatsheetPanelProps) {
   }, []);
 
   const copyToClipboard = useCallback((text: string, key: string) => {
+    setAppClipboard(text);
     navigator.clipboard.writeText(text).then(() => {
       setCopiedKey(key);
       setTimeout(() => setCopiedKey(null), 1500);

@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback } from 'react';
 import { CHEATSHEET, type CheatsheetSection, type CheatsheetCommand } from '../lib/cheatsheet';
+import { setAppClipboard } from '../lib/app-clipboard';
 
 const PINNED_KEY = 'mtwsh_pinned_commands';
 
@@ -44,6 +45,7 @@ export function CheatsheetPanel({ onClose }: CheatsheetPanelProps) {
   }, []);
 
   const copyToClipboard = useCallback((text: string, key: string) => {
+    setAppClipboard(text);
     navigator.clipboard.writeText(text).then(() => {
       setCopiedKey(key);
       setTimeout(() => setCopiedKey(null), 1500);
