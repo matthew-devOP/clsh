@@ -42,12 +42,12 @@ export function verifyBootstrapToken(
 
 export interface SessionJWTClaims {
   email?: string;
-  authMethod: 'bootstrap' | 'password' | 'biometric';
+  authMethod: 'bootstrap' | 'password';
 }
 
 /**
  * Creates a signed JWT for an authenticated session.
- * Uses HS256 with an 8-hour expiry and a random JTI for uniqueness.
+ * Uses HS256 with a 7-day expiry and a random JTI for uniqueness.
  */
 export async function createSessionJWT(
   claims: SessionJWTClaims,
@@ -59,9 +59,9 @@ export async function createSessionJWT(
   return new SignJWT({ ...claims })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime('30d')
+    .setExpirationTime('7d')
     .setJti(jti)
-    .setIssuer('clsh-agent')
+    .setIssuer('mtwsh-agent')
     .setSubject(claims.email ?? 'local')
     .sign(secretKey);
 }
@@ -72,18 +72,27 @@ export interface VerifiedJWT {
 
 /**
  * Verifies a JWT token and returns the decoded payload.
- * Throws if the token is invalid, expired, or tampered with.
+ * Throws if the token is invalid, expired, tampered with, or revoked.
+ *
+ * When `isTokenRevoked` is provided, checks the JTI against the revocation
+ * table. Omit it for contexts where the DB is not available (e.g. early boot).
  */
 export async function verifyJWT(
   token: string,
   secret: string,
+  isTokenRevoked?: (jti: string) => boolean,
 ): Promise<VerifiedJWT> {
   const secretKey = new TextEncoder().encode(secret);
 
   const { payload } = await jwtVerify(token, secretKey, {
-    issuer: 'clsh-agent',
+    issuer: 'mtwsh-agent',
     algorithms: ['HS256'],
   });
+
+  // Check revocation list if available
+  if (isTokenRevoked && payload.jti && isTokenRevoked(payload.jti)) {
+    throw new Error('Token has been revoked');
+  }
 
   return { payload };
 }

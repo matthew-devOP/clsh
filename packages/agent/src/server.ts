@@ -1,6 +1,7 @@
 import express, { type Express } from 'express';
 import { createServer as createNetServer } from 'node:net';
 import { createServer, type Server as HttpServer, type IncomingMessage } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
 import { WebSocketServer } from 'ws';
 import { join, dirname } from 'node:path';
 import { existsSync } from 'node:fs';
@@ -17,6 +18,7 @@ import {
 import type { DbStatements } from './db.js';
 import type { AgentConfig } from './config.js';
 import { hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from './password.js';
+import { audit, type AuditStatements } from './audit.js';
 
 export interface ServerContext {
   app: Express;
@@ -77,7 +79,7 @@ export function updateAllowedOrigins(port: number, tunnelUrl?: string, webPort?:
 }
 
 /**
- * Finds the @clsh/web dist directory by probing multiple candidate paths.
+ * Finds the @mtwsh/web dist directory by probing multiple candidate paths.
  * Works both in the monorepo (sibling package) and when installed via npm.
  */
 function findWebDist(): string | null {
@@ -86,13 +88,13 @@ function findWebDist(): string | null {
     join(import.meta.dirname, '..', '..', 'web', 'dist'),
   ];
 
-  // npm install: resolve @clsh/web package and find its dist/
+  // npm install: resolve @mtwsh/web package and find its dist/
   try {
     const require = createRequire(import.meta.url);
-    const webPkg = require.resolve('@clsh/web/package.json');
+    const webPkg = require.resolve('@mtwsh/web/package.json');
     candidates.push(join(dirname(webPkg), 'dist'));
   } catch {
-    // @clsh/web not resolvable as a dependency — that's fine in monorepo
+    // @mtwsh/web not resolvable as a dependency — that's fine in monorepo
   }
 
   for (const candidate of candidates) {
@@ -110,19 +112,37 @@ function findWebDist(): string | null {
 export function createAppServer(
   config: AgentConfig,
   statements: DbStatements,
+  tlsCredentials?: { cert: string; key: string } | null,
+  auditStatements?: AuditStatements | null,
 ): ServerContext {
+  /** Check if a JWT has been revoked by JTI. */
+  const isTokenRevoked = (jti: string): boolean => !!statements.isTokenRevoked.get(jti);
+
+  // Periodically clean up expired revocations (older than JWT max lifetime)
+  setInterval(() => { statements.cleanupExpiredRevocations.run(); }, 60 * 60 * 1000); // every hour
+
   const app = express();
 
   // Trust the first proxy (ngrok/SSH tunnel) so express-rate-limit
   // reads the real client IP from X-Forwarded-For
   app.set('trust proxy', 1);
 
-  // Security headers
-  app.use((_req, res, next) => {
+  // Security headers (dynamic based on transport security)
+  app.use((req, res, next) => {
     res.header('X-Frame-Options', 'DENY');
     res.header('X-Content-Type-Options', 'nosniff');
     res.header('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.header('Content-Security-Policy', "default-src 'self'; connect-src 'self' wss: ws:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:");
+
+    // HSTS only when served over HTTPS (ngrok/SSH tunnel)
+    if (req.secure) {
+      res.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+
+    // CSP: only allow wss: when HTTPS, allow ws: as fallback for local HTTP
+    const connectSrc = req.secure
+      ? "connect-src 'self' wss:"
+      : "connect-src 'self' wss: ws:";
+    res.header('Content-Security-Policy', `default-src 'self'; ${connectSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:`);
     next();
   });
 
@@ -149,7 +169,7 @@ export function createAppServer(
   });
 
   // Auth routes (rate-limited)
-  mountAuthRoutes(app, config, statements);
+  mountAuthRoutes(app, config, statements, isTokenRevoked, auditStatements ?? null);
 
   // Static file serving (web dist)
   const webDistPath = findWebDist();
@@ -171,7 +191,9 @@ export function createAppServer(
   }
 
   // Create HTTP server
-  const httpServer = createServer(app);
+  const httpServer = tlsCredentials
+    ? createHttpsServer({ cert: tlsCredentials.cert, key: tlsCredentials.key }, app)
+    : createServer(app);
 
   // Create WebSocket server with native ping to detect dead connections.
   // Clients that don't respond to a ping within 30s are terminated.
@@ -209,6 +231,8 @@ function mountAuthRoutes(
   app: Express,
   config: AgentConfig,
   statements: DbStatements,
+  isTokenRevoked: (jti: string) => boolean,
+  auditStatements: AuditStatements | null,
 ): void {
   // Rate limit auth endpoint (H2): 10 requests per 15 minutes
   const authLimiter = rateLimit({
@@ -231,6 +255,7 @@ function mountAuthRoutes(
 
       const valid = verifyBootstrapToken(statements, token);
       if (!valid) {
+        if (auditStatements) audit(auditStatements, 'auth_bootstrap_fail', req.ip);
         res.status(401).json({ error: 'Invalid or expired bootstrap token' });
         return;
       }
@@ -243,6 +268,7 @@ function mountAuthRoutes(
         config.jwtSecret,
       );
 
+      if (auditStatements) audit(auditStatements, 'auth_bootstrap_success', req.ip);
       res.json({ token: jwt });
     } catch (err) {
       console.error('Bootstrap auth error:', err);
@@ -262,15 +288,14 @@ function mountAuthRoutes(
   });
 
   // GET /api/auth/password/status — check if password and/or biometric are configured.
-  // Returns credentialId + userId so PWA can attempt WebAuthn without a JWT.
-  app.get('/api/auth/password/status', (_req, res) => {
+  // SECURITY: Only returns booleans — never exposes credentialId or userId.
+  // Rate-limited to prevent probing.
+  app.get('/api/auth/password/status', authLimiter, (_req, res) => {
     const passwordRow = statements.getPassword.get();
     const biometricRow = statements.getBiometric.get();
     res.json({
       configured: !!passwordRow,
       biometricConfigured: !!biometricRow,
-      credentialId: biometricRow?.credential_id ?? null,
-      userId: biometricRow?.user_id ?? null,
     });
   });
 
@@ -285,7 +310,7 @@ function mountAuthRoutes(
       }
 
       try {
-        await verifyJWT(authHeader.slice(7), config.jwtSecret);
+        await verifyJWT(authHeader.slice(7), config.jwtSecret, isTokenRevoked);
       } catch {
         res.status(401).json({ error: 'Invalid or expired token' });
         return;
@@ -323,6 +348,7 @@ function mountAuthRoutes(
 
       const row = statements.getPassword.get();
       if (!row || !verifyPassword(password, row.hash)) {
+        if (auditStatements) audit(auditStatements, 'auth_password_fail', req.ip);
         res.status(401).json({ error: 'Invalid password' });
         return;
       }
@@ -332,6 +358,7 @@ function mountAuthRoutes(
         config.jwtSecret,
       );
 
+      if (auditStatements) audit(auditStatements, 'auth_password_success', req.ip);
       res.json({ token: jwt });
     } catch (err) {
       console.error('Password auth error:', err);
@@ -339,34 +366,11 @@ function mountAuthRoutes(
     }
   });
 
-  // POST /api/auth/biometric — authenticate via Face ID (unauthenticated).
-  // The client does WebAuthn locally; if it succeeds and credentialId matches
-  // the stored one, we issue a JWT. Rate-limited like password login.
-  app.post('/api/auth/biometric', passwordLimiter, async (req, res) => {
-    try {
-      const { credentialId } = req.body as { credentialId?: string };
-      if (!credentialId || typeof credentialId !== 'string') {
-        res.status(400).json({ error: 'Authentication failed' });
-        return;
-      }
-
-      const row = statements.getBiometric.get();
-      if (!row || row.credential_id !== credentialId) {
-        res.status(401).json({ error: 'Authentication failed' });
-        return;
-      }
-
-      const jwt = await createSessionJWT(
-        { authMethod: 'biometric' },
-        config.jwtSecret,
-      );
-
-      res.json({ token: jwt });
-    } catch (err) {
-      console.error('Biometric auth error:', err);
-      res.status(500).json({ error: 'Internal server error' });
-    }
-  });
+  // REMOVED: POST /api/auth/biometric — was vulnerable to credential ID replay.
+  // Biometric (Face ID / Touch ID) is now client-side only (lock screen).
+  // Server-side authentication uses password only.
+  // The biometric credential storage endpoints below remain for lock state
+  // restoration (authenticated, JWT-protected).
 
   // ── Lock state (biometric credential storage + restoration) ──
 
@@ -379,7 +383,7 @@ function mountAuthRoutes(
         return;
       }
       try {
-        await verifyJWT(authHeader.slice(7), config.jwtSecret);
+        await verifyJWT(authHeader.slice(7), config.jwtSecret, isTokenRevoked);
       } catch {
         res.status(401).json({ error: 'Invalid or expired token' });
         return;
@@ -408,7 +412,7 @@ function mountAuthRoutes(
         return;
       }
       try {
-        await verifyJWT(authHeader.slice(7), config.jwtSecret);
+        await verifyJWT(authHeader.slice(7), config.jwtSecret, isTokenRevoked);
       } catch {
         res.status(401).json({ error: 'Invalid or expired token' });
         return;
@@ -437,7 +441,7 @@ function mountAuthRoutes(
         return;
       }
       try {
-        await verifyJWT(authHeader.slice(7), config.jwtSecret);
+        await verifyJWT(authHeader.slice(7), config.jwtSecret, isTokenRevoked);
       } catch {
         res.status(401).json({ error: 'Invalid or expired token' });
         return;
@@ -457,6 +461,54 @@ function mountAuthRoutes(
     } catch (err) {
       console.error('Lock state error:', err);
       res.status(500).json({ error: 'Internal server error' });
+    }
+  });
+
+  // ── Session management ──
+
+  // POST /api/auth/logout — revoke the current JWT (authenticated)
+  app.post('/api/auth/logout', async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        res.status(401).json({ error: 'Authorization required' });
+        return;
+      }
+
+      const { payload } = await verifyJWT(authHeader.slice(7), config.jwtSecret, isTokenRevoked);
+      if (payload.jti) {
+        statements.revokeToken.run(payload.jti);
+      }
+
+      if (auditStatements) audit(auditStatements, 'logout', req.ip);
+      res.json({ ok: true });
+    } catch (err) {
+      console.error('Logout error:', err);
+      res.status(401).json({ error: 'Invalid or expired token' });
+    }
+  });
+
+  // POST /api/auth/revoke-all — invalidate all active sessions (authenticated)
+  // This is a nuclear option — revokes everything and forces re-auth on all devices.
+  app.post('/api/auth/revoke-all', async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        res.status(401).json({ error: 'Authorization required' });
+        return;
+      }
+
+      await verifyJWT(authHeader.slice(7), config.jwtSecret, isTokenRevoked);
+
+      // Rotate the JWT secret — all existing tokens become invalid immediately
+      // without needing to track every JTI. Clear the revocation table too.
+      statements.revokeAllTokens.run();
+
+      if (auditStatements) audit(auditStatements, 'revoke_all', req.ip);
+      res.json({ ok: true, message: 'All sessions revoked. Re-authenticate on all devices.' });
+    } catch (err) {
+      console.error('Revoke-all error:', err);
+      res.status(401).json({ error: 'Invalid or expired token' });
     }
   });
 

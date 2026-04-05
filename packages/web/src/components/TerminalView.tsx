@@ -4,6 +4,7 @@ import { TitleBar } from './TitleBar';
 import { ContextStrip } from './ContextStrip';
 import { MacBookKeyboard } from './MacBookKeyboard';
 import { IOSKeyboard } from './IOSKeyboard';
+import { AppleKeyboard } from './AppleKeyboard';
 import type { TerminalViewProps } from '../lib/types';
 
 /**
@@ -23,6 +24,7 @@ export function TerminalView({
   skin,
   perKeyColors,
   nativeKeyboard,
+  keyboardVersion,
 }: TerminalViewProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { terminal, write, getDimensions, captureScreen, scrollToBottom } = useTerminal(containerRef, { nativeKeyboard });
@@ -170,14 +172,18 @@ export function TerminalView({
       />
 
       {!nativeKeyboard && (
-        <>
-          <ContextStrip onKey={handleKey} />
-          {skin === 'ios-terminal' ? (
-            <IOSKeyboard onKey={handleKey} skin={skin} perKeyColors={perKeyColors} />
-          ) : (
-            <MacBookKeyboard onKey={handleKey} skin={skin} perKeyColors={perKeyColors} />
-          )}
-        </>
+        keyboardVersion === 'v2' ? (
+          <AppleKeyboard onKey={handleKey} />
+        ) : (
+          <>
+            <ContextStrip onKey={handleKey} />
+            {skin === 'ios-terminal' ? (
+              <IOSKeyboard onKey={handleKey} skin={skin} perKeyColors={perKeyColors} />
+            ) : (
+              <MacBookKeyboard onKey={handleKey} skin={skin} perKeyColors={perKeyColors} />
+            )}
+          </>
+        )
       )}
     </div>
   );

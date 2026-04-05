@@ -1,4 +1,4 @@
-// clsh setup wizard — configures ngrok for a permanent URL
+// mtwsh setup wizard — configures ngrok for a permanent URL
 
 import { createInterface } from 'node:readline';
 import { join } from 'node:path';
@@ -11,7 +11,7 @@ interface ClshConfig {
   port?: number;
 }
 
-const CONFIG_DIR = join(homedir(), '.clsh');
+const CONFIG_DIR = join(homedir(), '.mtwsh');
 const CONFIG_PATH = join(CONFIG_DIR, 'config.json');
 
 function readConfig(): ClshConfig {
@@ -42,17 +42,17 @@ export async function runSetup(): Promise<void> {
   });
 
   console.log(`
-  clsh setup
+  mtwsh setup
   ----------
 
-  clsh works out of the box with a free SSH tunnel (localhost.run).
+  mtwsh works out of the box with a free SSH tunnel (localhost.run).
   For a permanent URL that survives restarts, set up ngrok (free).
 `);
 
   const wantNgrok = await prompt(rl, '  Do you want to set up ngrok? (y/N) ');
 
   if (wantNgrok.toLowerCase() !== 'y' && wantNgrok.toLowerCase() !== 'yes') {
-    console.log('\n  Skipped. Run `npx clsh-dev` to start with the default SSH tunnel.\n');
+    console.log('\n  Skipped. Run `npx mtwsh-dev` to start with the default SSH tunnel.\n');
     rl.close();
     return;
   }
@@ -65,7 +65,7 @@ export async function runSetup(): Promise<void> {
   const authtoken = await prompt(rl, '  Paste your ngrok authtoken: ');
 
   if (!authtoken) {
-    console.log('\n  No authtoken provided. Run `npx clsh-dev setup` again when ready.\n');
+    console.log('\n  No authtoken provided. Run `npx mtwsh-dev setup` again when ready.\n');
     rl.close();
     return;
   }
@@ -89,8 +89,8 @@ export async function runSetup(): Promise<void> {
   }
 
   console.log(`
-  Done! Run \`npx clsh-dev\` to start with your permanent ngrok URL.
-  Guide: https://github.com/my-claude-utils/clsh/blob/main/docs/ngrok-setup.md
+  Done! Run \`npx mtwsh-dev\` to start with your permanent ngrok URL.
+  Guide: https://github.com/my-claude-utils/mtwsh/blob/main/docs/ngrok-setup.md
 `);
 
   rl.close();

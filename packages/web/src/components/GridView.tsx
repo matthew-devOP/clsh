@@ -44,7 +44,7 @@ export function GridView({
               letterSpacing: '0.15em',
             }}
           >
-            CLSH
+            MTWSH
           </span>
           <span
             className="rounded-full px-2"

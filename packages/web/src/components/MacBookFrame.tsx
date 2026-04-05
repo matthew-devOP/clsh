@@ -31,7 +31,7 @@ export function MacBookFrame({ children, notchActive = false }: MacBookFrameProp
         </div>
 
         {/* Screen area */}
-        <div className="mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-clsh-bg">
+        <div className="mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-mtwsh-bg">
           {children}
         </div>
       </div>

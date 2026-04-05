@@ -1,5 +1,5 @@
 /**
- * Shared types used across the clsh mobile UI.
+ * Shared types used across the mtwsh mobile UI.
  * Import from here to keep all agents aligned on the same interfaces.
  */
 
@@ -10,7 +10,7 @@ export type ShellType = 'bash' | 'zsh' | 'tmux' | 'claude';
 
 export interface Session {
   id: string;           // server-assigned UUID
-  name: string;         // display name (cwd basename, e.g. "clsh" or "api-refactor")
+  name: string;         // display name (cwd basename, e.g. "mtwsh" or "api-refactor")
   cwd: string;          // current working directory
   status: SessionStatus;
   shell: ShellType;
@@ -22,6 +22,10 @@ export interface Session {
 // ── Views ─────────────────────────────────────────────────────────────────────
 
 export type View = 'grid' | 'terminal' | 'skin-studio';
+
+// ── Keyboard Version ──────────────────────────────────────────────────────────
+
+export type KeyboardVersion = 'v1' | 'v2';
 
 // ── Keyboard Skins ────────────────────────────────────────────────────────────
 
@@ -82,6 +86,7 @@ export interface TerminalViewProps {
   skin: SkinId;
   perKeyColors: PerKeyColors;
   nativeKeyboard: boolean;
+  keyboardVersion: KeyboardVersion;
 }
 
 export interface MacBookKeyboardProps {

@@ -1,12 +1,12 @@
 {
-  "name": "clsh",
+  "name": "mtwsh",
   "version": "0.0.1",
   "private": true,
   "type": "module",
   "description": "Browser-based access to your local terminal and Claude Code from any device",
   "license": "MIT",
   "author": "clsh contributors",
-  "homepage": "https://clsh.dev",
+  "homepage": "https://mtwsh.dev",
   "repository": {
     "type": "git",
     "url": "https://github.com/my-claude-utils/clsh.git"
@@ -30,7 +30,7 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "trap 'kill 0' EXIT; : ${PORT:=4030}; AGENT_PORT=$PORT npm run dev --workspace=@clsh/web -- --port $((PORT+1)) &>/dev/null & WEB_PORT=$((PORT+1)) npm run dev --workspace=@clsh/agent",
+    "dev": "trap 'kill 0' EXIT; : ${PORT:=4030}; AGENT_PORT=$PORT npm run dev --workspace=@mtwsh/web -- --port $((PORT+1)) &>/dev/null & WEB_PORT=$((PORT+1)) npm run dev --workspace=@mtwsh/agent",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",

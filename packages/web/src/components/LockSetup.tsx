@@ -23,12 +23,12 @@ export function LockSetup({ biometricAvailable, onComplete, jwt }: LockSetupProp
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);
 
-  const passwordsMatch = password.length >= 6 && password === confirm;
+  const passwordsMatch = password.length >= 8 && password === confirm;
   const passwordError =
     confirm.length > 0 && password !== confirm
       ? 'Passwords do not match'
-      : password.length > 0 && password.length < 6
-        ? 'Minimum 6 characters'
+      : password.length > 0 && password.length < 8
+        ? 'Minimum 8 characters'
         : '';
 
   const handleSetPassword = useCallback(async () => {
@@ -139,7 +139,7 @@ export function LockSetup({ biometricAvailable, onComplete, jwt }: LockSetupProp
   const masked = (val: string) => '\u2022'.repeat(val.length);
 
   return (
-    <div className="relative h-full bg-clsh-bg overflow-hidden flex flex-col">
+    <div className="relative h-full bg-mtwsh-bg overflow-hidden flex flex-col">
       <div className="flex flex-1 items-center justify-center px-4 overflow-y-auto">
         <div className="w-full max-w-sm">
           <div className="mb-8 text-center">
@@ -156,13 +156,13 @@ export function LockSetup({ biometricAvailable, onComplete, jwt }: LockSetupProp
                 <label className="mb-1 block text-xs text-neutral-500">Password</label>
                 {isMobile ? (
                   <div
-                    className={`w-full rounded-md border px-3 py-2.5 text-sm transition-colors ${activeField === 'password' ? 'border-clsh-orange text-white' : 'border-clsh-border text-white'} bg-clsh-surface`}
+                    className={`w-full rounded-md border px-3 py-2.5 text-sm transition-colors ${activeField === 'password' ? 'border-mtwsh-orange text-white' : 'border-mtwsh-border text-white'} bg-mtwsh-surface`}
                     onTouchStart={() => setActiveField('password')}
                     onClick={() => setActiveField('password')}
                     ref={passwordRef as unknown as React.Ref<HTMLDivElement>}
                   >
                     {activeField === 'password' ? (
-                      <>{password ? masked(password) : ''}<span className="animate-pulse text-clsh-orange">|</span></>
+                      <>{password ? masked(password) : ''}<span className="animate-pulse text-mtwsh-orange">|</span></>
                     ) : (
                       password ? masked(password) : <span className="text-neutral-600">Min 6 characters</span>
                     )}
@@ -173,7 +173,7 @@ export function LockSetup({ biometricAvailable, onComplete, jwt }: LockSetupProp
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Min 6 characters"
-                    className="w-full rounded-md border border-clsh-border bg-clsh-surface px-3 py-2.5 text-sm text-white placeholder-neutral-600 outline-none transition-colors focus:border-clsh-orange"
+                    className="w-full rounded-md border border-mtwsh-border bg-mtwsh-surface px-3 py-2.5 text-sm text-white placeholder-neutral-600 outline-none transition-colors focus:border-mtwsh-orange"
                     autoFocus
                   />
                 )}
@@ -182,13 +182,13 @@ export function LockSetup({ biometricAvailable, onComplete, jwt }: LockSetupProp
                 <label className="mb-1 block text-xs text-neutral-500">Confirm password</label>
                 {isMobile ? (
                   <div
-                    className={`w-full rounded-md border px-3 py-2.5 text-sm transition-colors ${activeField === 'confirm' ? 'border-clsh-orange text-white' : 'border-clsh-border text-white'} bg-clsh-surface`}
+                    className={`w-full rounded-md border px-3 py-2.5 text-sm transition-colors ${activeField === 'confirm' ? 'border-mtwsh-orange text-white' : 'border-mtwsh-border text-white'} bg-mtwsh-surface`}
                     onTouchStart={() => setActiveField('confirm')}
                     onClick={() => setActiveField('confirm')}
                     ref={confirmRef as unknown as React.Ref<HTMLDivElement>}
                   >
                     {activeField === 'confirm' ? (
-                      <>{confirm ? masked(confirm) : ''}<span className="animate-pulse text-clsh-orange">|</span></>
+                      <>{confirm ? masked(confirm) : ''}<span className="animate-pulse text-mtwsh-orange">|</span></>
                     ) : (
                       confirm ? masked(confirm) : <span className="text-neutral-600">Re-enter password</span>
                     )}
@@ -199,7 +199,7 @@ export function LockSetup({ biometricAvailable, onComplete, jwt }: LockSetupProp
                     value={confirm}
                     onChange={(e) => setConfirm(e.target.value)}
                     placeholder="Re-enter password"
-                    className="w-full rounded-md border border-clsh-border bg-clsh-surface px-3 py-2.5 text-sm text-white placeholder-neutral-600 outline-none transition-colors focus:border-clsh-orange"
+                    className="w-full rounded-md border border-mtwsh-border bg-mtwsh-surface px-3 py-2.5 text-sm text-white placeholder-neutral-600 outline-none transition-colors focus:border-mtwsh-orange"
                   />
                 )}
               </div>
@@ -209,7 +209,7 @@ export function LockSetup({ biometricAvailable, onComplete, jwt }: LockSetupProp
               <button
                 onClick={handleSetPassword}
                 disabled={!passwordsMatch || loading}
-                className="w-full rounded-md bg-clsh-orange px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full rounded-md bg-mtwsh-orange px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loading ? 'Setting up...' : 'Set password'}
               </button>
@@ -229,7 +229,7 @@ export function LockSetup({ biometricAvailable, onComplete, jwt }: LockSetupProp
                   <button
                     onClick={handleBiometric}
                     disabled={loading}
-                    className="w-full rounded-md border border-clsh-border bg-clsh-surface px-4 py-2.5 text-sm font-medium text-white transition-colors hover:border-clsh-orange disabled:cursor-not-allowed disabled:opacity-50"
+                    className="w-full rounded-md border border-mtwsh-border bg-mtwsh-surface px-4 py-2.5 text-sm font-medium text-white transition-colors hover:border-mtwsh-orange disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {loading ? 'Setting up...' : 'Set up Face ID'}
                   </button>
@@ -250,7 +250,7 @@ export function LockSetup({ biometricAvailable, onComplete, jwt }: LockSetupProp
           {passwordSet && (
             <button
               onClick={handleContinue}
-              className="mt-6 w-full rounded-md bg-clsh-orange px-4 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90"
+              className="mt-6 w-full rounded-md bg-mtwsh-orange px-4 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90"
             >
               Continue
             </button>

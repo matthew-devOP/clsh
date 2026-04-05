@@ -1,9 +1,15 @@
 import { useState, useCallback } from 'react';
+import type { KeyboardVersion } from '../lib/types';
 
 interface SettingsPanelProps {
   onClose: () => void;
   onOpenSkinStudio: () => void;
+  onOpenCheatsheet: () => void;
+  onOpenClaudeCheatsheet: () => void;
   sessionCount: number;
+  onLogout?: () => void;
+  keyboardVersion: KeyboardVersion;
+  onSetKeyboardVersion: (v: KeyboardVersion) => void;
 }
 
 interface QuickCommand {
@@ -13,7 +19,7 @@ interface QuickCommand {
   action: () => void;
 }
 
-export function SettingsPanel({ onClose, onOpenSkinStudio, sessionCount }: SettingsPanelProps) {
+export function SettingsPanel({ onClose, onOpenSkinStudio, onOpenCheatsheet, onOpenClaudeCheatsheet, sessionCount, onLogout, keyboardVersion, onSetKeyboardVersion }: SettingsPanelProps) {
   const [showShareQR, setShowShareQR] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -39,6 +45,24 @@ export function SettingsPanel({ onClose, onOpenSkinStudio, sessionCount }: Setti
       icon: '\u{1F517}',
       description: 'Copy URL for another device',
       action: () => setShowShareQR(true),
+    },
+    {
+      label: 'Cheatsheet',
+      icon: '\u{1F4D6}',
+      description: 'Terminal & Git command reference',
+      action: () => {
+        onClose();
+        onOpenCheatsheet();
+      },
+    },
+    {
+      label: 'Claude Code',
+      icon: '\u{1F4DC}',
+      description: 'Claude Code shortcuts & commands',
+      action: () => {
+        onClose();
+        onOpenClaudeCheatsheet();
+      },
     },
     {
       label: 'Screenshot Tip',
@@ -141,6 +165,40 @@ export function SettingsPanel({ onClose, onOpenSkinStudio, sessionCount }: Setti
           </div>
         </div>
 
+        {/* Keyboard Version selector */}
+        <div style={{ marginBottom: 16 }}>
+          <div style={{ fontSize: 10, color: '#555', letterSpacing: '0.08em', marginBottom: 8 }}>
+            KEYBOARD VERSION
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {(['v1', 'v2'] as const).map((v) => {
+              const isActive = keyboardVersion === v;
+              return (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => onSetKeyboardVersion(v)}
+                  style={{
+                    flex: 1,
+                    padding: '8px 12px',
+                    background: isActive ? 'rgba(249,115,22,0.1)' : '#161616',
+                    border: `1px solid ${isActive ? '#f97316' : '#222'}`,
+                    borderRadius: 8,
+                    color: isActive ? '#f97316' : '#666',
+                    fontSize: 12,
+                    fontFamily: 'JetBrains Mono, monospace',
+                    fontWeight: isActive ? 700 : 400,
+                    cursor: 'pointer',
+                    textAlign: 'center',
+                  }}
+                >
+                  {v === 'v1' ? 'V1 Classic' : 'V2 Apple'}{isActive ? ' ✓' : ''}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Quick commands */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {quickCommands.map((cmd) => (
@@ -233,10 +291,30 @@ export function SettingsPanel({ onClose, onOpenSkinStudio, sessionCount }: Setti
           </div>
         )}
 
+        {/* Logout */}
+        {onLogout && (
+          <div style={{ marginTop: 16, textAlign: 'center' }}>
+            <button
+              onClick={onLogout}
+              style={{
+                background: 'none',
+                border: '1px solid #3a1a1a',
+                borderRadius: 6,
+                color: '#ef4444',
+                fontSize: 12,
+                padding: '8px 24px',
+                cursor: 'pointer',
+              }}
+            >
+              Logout
+            </button>
+          </div>
+        )}
+
         {/* Footer */}
-        <div style={{ marginTop: 16, textAlign: 'center' }}>
+        <div style={{ marginTop: 12, textAlign: 'center' }}>
           <span style={{ fontSize: 9, color: '#333' }}>
-            clsh v0.1.0 — your mac, in your pocket
+            mtwsh v0.1.0 — your mac, in your pocket
           </span>
         </div>
       </div>

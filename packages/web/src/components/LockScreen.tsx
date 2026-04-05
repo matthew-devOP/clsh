@@ -4,12 +4,12 @@ import { useIsMobile } from '../hooks/useMediaQuery';
 import { IOSKeyboard } from './IOSKeyboard';
 
 const LOGO_LINES = [
-  ' \u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2557     \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2557  \u2588\u2588\u2557',
-  '\u2588\u2588\u2554\u2550\u2550\u2550\u2550\u255d\u2588\u2588\u2551     \u2588\u2588\u2554\u2550\u2550\u2550\u2550\u255d\u2588\u2588\u2551  \u2588\u2588\u2551',
-  '\u2588\u2588\u2551     \u2588\u2588\u2551     \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2551',
-  '\u2588\u2588\u2551     \u2588\u2588\u2551     \u255a\u2550\u2550\u2550\u2550\u2588\u2588\u2551\u2588\u2588\u2554\u2550\u2550\u2588\u2588\u2551',
-  '\u255a\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2551\u2588\u2588\u2551  \u2588\u2588\u2551',
-  ' \u255a\u2550\u2550\u2550\u2550\u2550\u255d\u255a\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u255a\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u255a\u2550\u255d  \u255a\u2550\u255d',
+  '\u2588\u2588\u2588\u2557   \u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2557    \u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2557  \u2588\u2588\u2557',
+  '\u2588\u2588\u2588\u2588\u2557 \u2588\u2588\u2588\u2588\u2551\u255a\u2550\u2550\u2588\u2588\u2554\u2550\u2550\u255d\u2588\u2588\u2551    \u2588\u2588\u2551\u2588\u2588\u2554\u2550\u2550\u2550\u2550\u255d\u2588\u2588\u2551  \u2588\u2588\u2551',
+  '\u2588\u2588\u2554\u2588\u2588\u2588\u2588\u2554\u2588\u2588\u2551   \u2588\u2588\u2551   \u2588\u2588\u2551 \u2588\u2557 \u2588\u2588\u2551\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2551',
+  '\u2588\u2588\u2551\u255a\u2588\u2588\u2554\u255d\u2588\u2588\u2551   \u2588\u2588\u2551   \u2588\u2588\u2551\u2588\u2588\u2588\u2557\u2588\u2588\u2551\u255a\u2550\u2550\u2550\u2550\u2588\u2588\u2551\u2588\u2588\u2554\u2550\u2550\u2588\u2588\u2551',
+  '\u2588\u2588\u2551 \u255a\u2550\u255d \u2588\u2588\u2551   \u2588\u2588\u2551   \u255a\u2588\u2588\u2588\u2554\u2588\u2588\u2588\u2554\u255d\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2551\u2588\u2588\u2551  \u2588\u2588\u2551',
+  '\u255a\u2550\u255d     \u255a\u2550\u255d   \u255a\u2550\u255d    \u255a\u2550\u2550\u255d\u255a\u2550\u2550\u255d \u255a\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u255a\u2550\u255d  \u255a\u2550\u255d',
 ];
 
 interface LockScreenProps {
@@ -112,15 +112,15 @@ export function LockScreen({ hasBiometric, onUnlock }: LockScreenProps) {
               <button
                 onClick={handleBiometric}
                 disabled={loading}
-                className="w-full rounded-md bg-clsh-orange px-4 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full rounded-md bg-mtwsh-orange px-4 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loading ? 'Verifying...' : 'Unlock with Face ID'}
               </button>
 
               <div className="my-4 flex items-center gap-3">
-                <div className="h-px flex-1 bg-clsh-border" />
+                <div className="h-px flex-1 bg-mtwsh-border" />
                 <span className="text-xs text-neutral-600">or</span>
-                <div className="h-px flex-1 bg-clsh-border" />
+                <div className="h-px flex-1 bg-mtwsh-border" />
               </div>
             </>
           )}
@@ -128,8 +128,8 @@ export function LockScreen({ hasBiometric, onUnlock }: LockScreenProps) {
           {/* Password unlock */}
           <div className="space-y-3">
             {isMobile ? (
-              <div className="w-full rounded-md border border-clsh-orange bg-clsh-surface px-3 py-2.5 text-sm text-white">
-                {password ? masked(password) : ''}<span className="animate-pulse text-clsh-orange">|</span>
+              <div className="w-full rounded-md border border-mtwsh-orange bg-mtwsh-surface px-3 py-2.5 text-sm text-white">
+                {password ? masked(password) : ''}<span className="animate-pulse text-mtwsh-orange">|</span>
               </div>
             ) : (
               <input
@@ -139,13 +139,13 @@ export function LockScreen({ hasBiometric, onUnlock }: LockScreenProps) {
                 onKeyDown={handleKeyDown}
                 placeholder="Password"
                 autoFocus={!hasBiometric}
-                className="w-full rounded-md border border-clsh-border bg-clsh-surface px-3 py-2.5 text-sm text-white placeholder-neutral-600 outline-none transition-colors focus:border-clsh-orange"
+                className="w-full rounded-md border border-mtwsh-border bg-mtwsh-surface px-3 py-2.5 text-sm text-white placeholder-neutral-600 outline-none transition-colors focus:border-mtwsh-orange"
               />
             )}
             <button
               onClick={handlePassword}
               disabled={!password || loading}
-              className="w-full rounded-md bg-clsh-orange px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full rounded-md bg-mtwsh-orange px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Unlock
             </button>

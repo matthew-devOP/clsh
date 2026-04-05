@@ -25,7 +25,7 @@ const MAX_BACKOFF = 30_000;
 /**
  * WebSocket client with persistent reconnection.
  *
- * Handles JSON serialization of the clsh protocol messages,
+ * Handles JSON serialization of the mtwsh protocol messages,
  * automatic reconnection on disconnect (no hard cap — keeps trying
  * with exponential backoff), periodic heartbeat pings, and
  * visibility/network-aware wake-up reconnection.
@@ -147,7 +147,7 @@ export class TerminalWSClient {
         this.stopPing();
         this.onStatusChange('disconnected');
         if (event.code !== 1000) {
-          console.warn(`[clsh] WS closed: code=${String(event.code)} reason="${event.reason}"`);
+          console.warn(`[mtwsh] WS closed: code=${String(event.code)} reason="${event.reason}"`);
         }
         // 4001 = backend rejected token (expired JWT or backend restarted).
         // Stop reconnecting — the stored token is no longer valid.
@@ -161,7 +161,7 @@ export class TerminalWSClient {
       };
 
       this.ws.onerror = () => {
-        console.warn('[clsh] WS connection error');
+        console.warn('[mtwsh] WS connection error');
         // onclose will fire after onerror, so reconnect is handled there
       };
     });

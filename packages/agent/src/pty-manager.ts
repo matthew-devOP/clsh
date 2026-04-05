@@ -23,7 +23,6 @@ const IDLE_THRESHOLD = 2_500;
 /** Environment variables that must never leak into PTY child processes. */
 const SENSITIVE_ENV_VARS: ReadonlyArray<string> = [
   'NGROK_AUTHTOKEN',
-  'RESEND_API_KEY',
   'JWT_SECRET',
   'CLAUDECODE',
 ];
@@ -274,7 +273,7 @@ export class PTYManager {
     const id = randomUUID();
     const initialCwd = homedir();
     const wrap = this.shouldWrapInTmux(resolvedShell);
-    const tmuxName = wrap ? `clsh-${id}` : null;
+    const tmuxName = wrap ? `mtwsh-${id}` : null;
 
     let cmd: string;
     let args: string[];

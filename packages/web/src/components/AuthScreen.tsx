@@ -3,33 +3,30 @@ import type { AuthState } from '../hooks/useAuth';
 import { QRScanner } from './QRScanner';
 import { useIsMobile } from '../hooks/useMediaQuery';
 import { IOSKeyboard } from './IOSKeyboard';
-import { restoreLockState, authenticateBiometric as localBiometricAuth, setupPassword, enableLock } from '../lib/lock-screen';
+import { restoreLockState, setupPassword, enableLock } from '../lib/lock-screen';
 
 // Same logo as LockScreen
 const LOGO_LINES = [
-  ' \u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2557     \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2557  \u2588\u2588\u2557',
-  '\u2588\u2588\u2554\u2550\u2550\u2550\u2550\u255d\u2588\u2588\u2551     \u2588\u2588\u2554\u2550\u2550\u2550\u2550\u255d\u2588\u2588\u2551  \u2588\u2588\u2551',
-  '\u2588\u2588\u2551     \u2588\u2588\u2551     \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2551',
-  '\u2588\u2588\u2551     \u2588\u2588\u2551     \u255a\u2550\u2550\u2550\u2550\u2588\u2588\u2551\u2588\u2588\u2554\u2550\u2550\u2588\u2588\u2551',
-  '\u255a\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2551\u2588\u2588\u2551  \u2588\u2588\u2551',
-  ' \u255a\u2550\u2550\u2550\u2550\u2550\u255d\u255a\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u255a\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u255a\u2550\u255d  \u255a\u2550\u255d',
+  '\u2588\u2588\u2588\u2557   \u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2557    \u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2557  \u2588\u2588\u2557',
+  '\u2588\u2588\u2588\u2588\u2557 \u2588\u2588\u2588\u2588\u2551\u255a\u2550\u2550\u2588\u2588\u2554\u2550\u2550\u255d\u2588\u2588\u2551    \u2588\u2588\u2551\u2588\u2588\u2554\u2550\u2550\u2550\u2550\u255d\u2588\u2588\u2551  \u2588\u2588\u2551',
+  '\u2588\u2588\u2554\u2588\u2588\u2588\u2588\u2554\u2588\u2588\u2551   \u2588\u2588\u2551   \u2588\u2588\u2551 \u2588\u2557 \u2588\u2588\u2551\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2551',
+  '\u2588\u2588\u2551\u255a\u2588\u2588\u2554\u255d\u2588\u2588\u2551   \u2588\u2588\u2551   \u2588\u2588\u2551\u2588\u2588\u2588\u2557\u2588\u2588\u2551\u255a\u2550\u2550\u2550\u2550\u2588\u2588\u2551\u2588\u2588\u2554\u2550\u2550\u2588\u2588\u2551',
+  '\u2588\u2588\u2551 \u255a\u2550\u255d \u2588\u2588\u2551   \u2588\u2588\u2551   \u255a\u2588\u2588\u2588\u2554\u2588\u2588\u2588\u2554\u255d\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2551\u2588\u2588\u2551  \u2588\u2588\u2551',
+  '\u255a\u2550\u255d     \u255a\u2550\u255d   \u255a\u2550\u255d    \u255a\u2550\u2550\u255d\u255a\u2550\u2550\u255d \u255a\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u255a\u2550\u255d  \u255a\u2550\u255d',
 ];
 
 interface ServerStatus {
   configured: boolean;
   biometricConfigured: boolean;
-  credentialId: string | null;
-  userId: string | null;
 }
 
 interface AuthScreenProps {
   auth: AuthState;
   onBootstrapSubmit: (token: string) => Promise<boolean>;
   onPasswordSubmit: (password: string) => Promise<boolean>;
-  onBiometricSubmit: (credentialId: string) => Promise<boolean>;
 }
 
-export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit, onBiometricSubmit }: AuthScreenProps) {
+export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit }: AuthScreenProps) {
   const [bootstrapToken, setBootstrapToken] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -48,7 +45,7 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit, onBiomet
         if (!cancelled) setServerStatus(data);
       })
       .catch(() => {
-        if (!cancelled) setServerStatus({ configured: false, biometricConfigured: false, credentialId: null, userId: null });
+        if (!cancelled) setServerStatus({ configured: false, biometricConfigured: false });
       });
     return () => { cancelled = true; };
   }, []);
@@ -56,7 +53,7 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit, onBiomet
   // After successful auth, restore local lock state so LockSetup is skipped
   const restoreAfterAuth = useCallback(async (pwd?: string) => {
     try {
-      const stored = localStorage.getItem('clsh_jwt');
+      const stored = localStorage.getItem('mtwsh_jwt');
       if (stored) {
         const resp = await fetch('/api/auth/lock/state', {
           headers: { 'Authorization': `Bearer ${stored}` },
@@ -102,36 +99,9 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit, onBiomet
     }
   }, [password, onPasswordSubmit, auth.error, restoreAfterAuth]);
 
-  // ── Face ID handler ──
-  const handleBiometric = useCallback(async () => {
-    if (!serverStatus?.credentialId || !serverStatus?.userId) return;
-    setError('');
-
-    // Write credential to localStorage temporarily so WebAuthn can find it
-    try {
-      localStorage.setItem('clsh_lock_credential', serverStatus.credentialId);
-      localStorage.setItem('clsh_lock_user_id', serverStatus.userId);
-    } catch { /* ignore */ }
-
-    try {
-      const ok = await localBiometricAuth();
-      if (ok) {
-        // Enable lock before auth state changes (same race condition fix)
-        enableLock();
-
-        const success = await onBiometricSubmit(serverStatus.credentialId);
-        if (success) {
-          void restoreAfterAuth();
-        } else {
-          setError('Authentication failed. Try your password.');
-        }
-      } else {
-        setError('Face ID failed. Try again or use your password.');
-      }
-    } catch {
-      setError('Face ID failed. Try again or use your password.');
-    }
-  }, [serverStatus, onBiometricSubmit, restoreAfterAuth]);
+  // Face ID is now client-side only (lock screen). Returning users
+  // authenticate with their password on this screen. Face ID unlocks
+  // the local lock screen after the user is already authenticated.
 
   // ── QR/bootstrap handlers ──
   const handleBootstrapSubmit = async (e: FormEvent) => {
@@ -176,18 +146,18 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit, onBiomet
   }
 
   const displayError = error || auth.error || '';
-  const hasBiometric = serverStatus.biometricConfigured && !!serverStatus.credentialId;
 
   // ══════════════════════════════════════════════════════════════
-  // PASSWORD/BIOMETRIC CONFIGURED → Show LockScreen-style UI
+  // PASSWORD CONFIGURED → Show password login UI
+  // Face ID is client-side only (lock screen after auth)
   // ══════════════════════════════════════════════════════════════
   if (serverStatus.configured) {
     return (
       <div className="fixed inset-0 z-40 flex flex-col" style={{ backgroundColor: '#060606' }}>
-        <div className={`flex flex-1 px-4 ${hasBiometric ? 'items-center justify-center' : 'items-start justify-center pt-[18vh]'}`}>
+        <div className="flex flex-1 px-4 items-start justify-center pt-[18vh]">
           <div className="w-full max-w-sm">
             {/* CLSH Logo (same as LockScreen) */}
-            <div className={`${hasBiometric ? 'mb-10' : 'mb-4'} select-none text-center`}>
+            <div className="mb-4 select-none text-center">
               <pre
                 className="inline-block text-left"
                 style={{
@@ -201,34 +171,13 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit, onBiomet
                 {LOGO_LINES.join('\n')}
               </pre>
             </div>
-            {!hasBiometric && (
-              <p className="mb-4 text-center text-sm text-neutral-500">Enter password</p>
-            )}
-
-            {/* Face ID button */}
-            {hasBiometric && (
-              <>
-                <button
-                  onClick={() => void handleBiometric()}
-                  disabled={auth.loading}
-                  className="w-full rounded-md bg-clsh-orange px-4 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {auth.loading ? 'Verifying...' : 'Unlock with Face ID'}
-                </button>
-
-                <div className="my-4 flex items-center gap-3">
-                  <div className="h-px flex-1 bg-clsh-border" />
-                  <span className="text-xs text-neutral-600">or</span>
-                  <div className="h-px flex-1 bg-clsh-border" />
-                </div>
-              </>
-            )}
+            <p className="mb-4 text-center text-sm text-neutral-500">Enter password</p>
 
             {/* Password field */}
             <div className="space-y-3">
               {isMobile ? (
-                <div className="w-full rounded-md border border-clsh-orange bg-clsh-surface px-3 py-2.5 text-sm text-white">
-                  {password ? masked(password) : ''}<span className="animate-pulse text-clsh-orange">|</span>
+                <div className="w-full rounded-md border border-mtwsh-orange bg-mtwsh-surface px-3 py-2.5 text-sm text-white">
+                  {password ? masked(password) : ''}<span className="animate-pulse text-mtwsh-orange">|</span>
                 </div>
               ) : (
                 <input
@@ -239,15 +188,15 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit, onBiomet
                   onKeyDown={(e) => { if (e.key === 'Enter') void handlePasswordSubmit(); }}
                   placeholder="Password"
                   autoComplete="current-password"
-                  autoFocus={!hasBiometric}
+                  autoFocus
                   disabled={auth.loading}
-                  className="w-full rounded-md border border-clsh-border bg-clsh-surface px-3 py-2.5 text-sm text-white placeholder-neutral-600 outline-none transition-colors focus:border-clsh-orange"
+                  className="w-full rounded-md border border-mtwsh-border bg-mtwsh-surface px-3 py-2.5 text-sm text-white placeholder-neutral-600 outline-none transition-colors focus:border-mtwsh-orange"
                 />
               )}
               <button
                 onClick={() => void handlePasswordSubmit()}
                 disabled={!password || auth.loading}
-                className="w-full rounded-md bg-clsh-orange px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full rounded-md bg-mtwsh-orange px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {auth.loading ? 'Connecting...' : 'Unlock'}
               </button>
@@ -273,7 +222,7 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit, onBiomet
   // NO PASSWORD CONFIGURED → QR/token flow (first time or fallback)
   // ══════════════════════════════════════════════════════════════
   return (
-    <div className="relative h-full bg-clsh-bg overflow-hidden">
+    <div className="relative h-full bg-mtwsh-bg overflow-hidden">
       {showScanner && (
         <QRScanner
           onScan={(token) => void handleQRScan(token)}
@@ -284,7 +233,7 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit, onBiomet
       <div className="flex h-full items-center justify-center px-4">
         <div className="w-full max-w-sm">
           <div className="mb-8 text-center">
-            <h1 className="text-2xl font-bold tracking-tight text-white">clsh</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-white">mtwsh</h1>
             <p className="mt-2 text-sm text-neutral-500">
               {isMobile ? 'Scan the QR code from your terminal' : 'Paste the token shown in your terminal'}
             </p>
@@ -305,7 +254,7 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit, onBiomet
                 type="button"
                 onClick={() => setShowScanner(true)}
                 disabled={auth.loading}
-                className="flex w-full items-center justify-center gap-2 rounded-md bg-clsh-orange px-4 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-md bg-mtwsh-orange px-4 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" />
@@ -325,7 +274,7 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit, onBiomet
 
               <div className="mt-8 text-center">
                 <a
-                  href="https://github.com/my-claude-utils/clsh"
+                  href="https://github.com/my-claude-utils/mtwsh"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-[13px] tracking-wide text-neutral-600 transition-colors hover:text-neutral-400"
@@ -351,14 +300,14 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit, onBiomet
                       autoComplete="off"
                       autoFocus
                       disabled={auth.loading}
-                      className="w-full rounded-md border border-clsh-border bg-clsh-surface px-3 py-2.5 pr-20 text-sm text-white placeholder-neutral-600 outline-none transition-colors focus:border-clsh-orange"
+                      className="w-full rounded-md border border-mtwsh-border bg-mtwsh-surface px-3 py-2.5 pr-20 text-sm text-white placeholder-neutral-600 outline-none transition-colors focus:border-mtwsh-orange"
                     />
                     <div className="absolute right-2 flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => void handlePaste()}
                         disabled={auth.loading}
-                        className="rounded px-2 py-1 text-xs font-medium text-neutral-500 transition-colors hover:text-clsh-orange active:text-clsh-orange disabled:opacity-50"
+                        className="rounded px-2 py-1 text-xs font-medium text-neutral-500 transition-colors hover:text-mtwsh-orange active:text-mtwsh-orange disabled:opacity-50"
                         title="Paste from clipboard"
                       >
                         Paste
@@ -369,7 +318,7 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit, onBiomet
                 <button
                   type="submit"
                   disabled={auth.loading || !bootstrapToken.trim()}
-                  className="w-full rounded-md bg-clsh-orange px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="w-full rounded-md bg-mtwsh-orange px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {auth.loading ? 'Connecting...' : 'Connect'}
                 </button>
@@ -386,7 +335,7 @@ export function AuthScreen({ auth, onBootstrapSubmit, onPasswordSubmit, onBiomet
               )}
 
               <p className="mt-6 text-center text-xs text-neutral-600">
-                Run <code className="text-neutral-400">npx clsh-dev</code> on your Mac, then copy the one-time token from the terminal output.
+                Run <code className="text-neutral-400">npx mtwsh-dev</code> on your Mac, then copy the one-time token from the terminal output.
               </p>
             </>
           )}

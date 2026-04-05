@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// clsh CLI — one command to start your terminal server
+// mtwsh CLI — one command to start your terminal server
 
 // Prevent the agent from auto-running on import
-process.env['CLSH_CLI'] = '1';
+process.env['MTWSH_CLI'] = '1';
 
 const args = process.argv.slice(2);
 
@@ -11,20 +11,20 @@ if (args[0] === 'setup') {
   await runSetup();
 } else if (args[0] === '--help' || args[0] === '-h') {
   console.log(`
-  clsh — real terminal on your phone
+  mtwsh — real terminal on your phone
 
   Usage:
-    npx clsh-dev          Start the clsh server
-    npx clsh-dev setup    Configure ngrok for a permanent URL
-    npx clsh-dev --help   Show this help message
+    npx mtwsh-dev          Start the mtwsh server
+    npx mtwsh-dev setup    Configure ngrok for a permanent URL
+    npx mtwsh-dev --help   Show this help message
 
-  Docs: https://github.com/my-claude-utils/clsh
+  Docs: https://github.com/my-claude-utils/mtwsh
 `);
 } else if (args[0] === '--version' || args[0] === '-v') {
   // Read version from package.json at build time isn't worth the complexity.
   // Just hardcode and bump with releases.
-  console.log('clsh 0.1.0');
+  console.log('mtwsh 0.1.0');
 } else {
-  const { main } = await import('@clsh/agent');
+  const { main } = await import('@mtwsh/agent');
   await main();
 }

@@ -3,8 +3,8 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 
-/** Socket name for clsh's isolated tmux server (avoids conflicts with user's tmux). */
-export const TMUX_SOCKET = 'clsh';
+/** Socket name for mtwsh's isolated tmux server (avoids conflicts with user's tmux). */
+export const TMUX_SOCKET = 'mtwsh';
 
 /** Invisible tmux config — no status bar, no prefix, passthrough for OSC 7. */
 const TMUX_CONF = `set -g status off
@@ -18,8 +18,8 @@ set -g escape-time 0
 set -ga terminal-overrides ",xterm-256color:Tc"
 `;
 
-/** Prefix used for all clsh-managed tmux sessions. */
-const SESSION_PREFIX = 'clsh-';
+/** Prefix used for all mtwsh-managed tmux sessions. */
+const SESSION_PREFIX = 'mtwsh-';
 
 /**
  * Checks if tmux is available on the system.
@@ -34,19 +34,19 @@ export function isTmuxAvailable(): boolean {
 }
 
 /**
- * Writes the invisible tmux config to ~/.clsh/tmux.conf and returns its path.
+ * Writes the invisible tmux config to ~/.mtwsh/tmux.conf and returns its path.
  */
 export function ensureTmuxConfig(): string {
-  const clshDir = join(homedir(), '.clsh');
-  const confPath = join(clshDir, 'tmux.conf');
-  mkdirSync(clshDir, { recursive: true });
+  const mtwshDir = join(homedir(), '.mtwsh');
+  const confPath = join(mtwshDir, 'tmux.conf');
+  mkdirSync(mtwshDir, { recursive: true });
   writeFileSync(confPath, TMUX_CONF, { mode: 0o644 });
   return confPath;
 }
 
 /**
- * Lists all tmux sessions matching the clsh- prefix.
- * Returns an array of session names (e.g. ["clsh-abc123", "clsh-def456"]).
+ * Lists all tmux sessions matching the mtwsh- prefix.
+ * Returns an array of session names (e.g. ["mtwsh-abc123", "mtwsh-def456"]).
  */
 export function listClshTmuxSessions(): string[] {
   try {
@@ -88,7 +88,7 @@ export function killTmuxSession(name: string): void {
 }
 
 /**
- * Kills all clsh-prefixed tmux sessions.
+ * Kills all mtwsh-prefixed tmux sessions.
  */
 export function killAllClshTmuxSessions(): void {
   for (const name of listClshTmuxSessions()) {

@@ -1,10 +1,12 @@
-import { spawn, type ChildProcess } from 'node:child_process';
-import { networkInterfaces } from 'node:os';
+import { spawn, execFile, type ChildProcess } from 'node:child_process';
+import { networkInterfaces, homedir } from 'node:os';
+import { join } from 'node:path';
+import { existsSync } from 'node:fs';
 import ngrok from '@ngrok/ngrok';
 // @ts-expect-error -- qrcode-terminal has no type declarations
 import qrcode from 'qrcode-terminal';
 
-export type TunnelMethod = 'ngrok' | 'ssh' | 'local';
+export type TunnelMethod = 'tailscale' | 'ngrok' | 'ssh' | 'local';
 
 export interface TunnelResult {
   url: string;
@@ -13,6 +15,7 @@ export interface TunnelResult {
 
 let activeNgrokListener: ngrok.Listener | null = null;
 let activeSSHProcess: ChildProcess | null = null;
+let activeTailscaleServe = false;
 
 // Tunnel state for monitoring and recovery
 interface TunnelConfig {
@@ -20,11 +23,97 @@ interface TunnelConfig {
   ngrokAuthtoken?: string;
   ngrokStaticDomain?: string;
   forcedMethod?: TunnelMethod;
+  hasTLS?: boolean;
 }
 let savedConfig: TunnelConfig | null = null;
 let currentTunnel: TunnelResult | null = null;
 /** Set to true when an SSH process dies after a tunnel was established. */
 let tunnelDead = false;
+
+// ── Tailscale helpers ────────────────────────────────────────────────────────
+
+/** Well-known paths for the Tailscale CLI binary on macOS. */
+const TAILSCALE_BINARY_CANDIDATES = [
+  '/Applications/Tailscale.app/Contents/MacOS/Tailscale',
+  '/usr/local/bin/tailscale',
+  '/opt/homebrew/bin/tailscale',
+];
+
+/** Finds the Tailscale CLI binary. Returns the path or null. */
+export function findTailscaleBinary(): string | null {
+  for (const candidate of TAILSCALE_BINARY_CANDIDATES) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+/** Runs a Tailscale CLI command and returns stdout. */
+function tailscaleExec(binary: string, args: string[]): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile(binary, args, { timeout: 5000 }, (err, stdout) => {
+      if (err) reject(err);
+      else resolve(stdout.trim());
+    });
+  });
+}
+
+/** Checks if Tailscale is installed and connected. */
+export async function isTailscaleAvailable(): Promise<boolean> {
+  const binary = findTailscaleBinary();
+  if (!binary) return false;
+  try {
+    await tailscaleExec(binary, ['status']);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Returns the MagicDNS hostname (e.g. "macbook.tail1234.ts.net") or null. */
+export async function getTailscaleDNSName(): Promise<string | null> {
+  const binary = findTailscaleBinary();
+  if (!binary) return null;
+  try {
+    const json = await tailscaleExec(binary, ['status', '--json']);
+    const status = JSON.parse(json) as { Self?: { DNSName?: string } };
+    const dnsName = status.Self?.DNSName;
+    if (!dnsName) return null;
+    // Strip trailing dot (e.g. "host.tail1234.ts.net." → "host.tail1234.ts.net")
+    return dnsName.replace(/\.$/, '');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Starts `tailscale serve` to expose a local port on the tailnet with HTTPS.
+ * Returns the public HTTPS URL.
+ */
+async function startTailscaleServe(port: number): Promise<string> {
+  const binary = findTailscaleBinary();
+  if (!binary) throw new Error('Tailscale binary not found');
+
+  const dnsName = await getTailscaleDNSName();
+  if (!dnsName) throw new Error('Could not determine Tailscale DNS name');
+
+  // Start serving in background (managed by Tailscale daemon)
+  await tailscaleExec(binary, ['serve', '--bg', String(port)]);
+  activeTailscaleServe = true;
+
+  return `https://${dnsName}`;
+}
+
+/** Stops `tailscale serve` cleanup. */
+async function stopTailscaleServe(): Promise<void> {
+  const binary = findTailscaleBinary();
+  if (!binary) return;
+  try {
+    await tailscaleExec(binary, ['serve', 'off']);
+  } catch {
+    // ignore — serve may not be active
+  }
+  activeTailscaleServe = false;
+}
 
 /**
  * Returns the first non-internal IPv4 address for this machine.
@@ -50,11 +139,12 @@ function getLocalIP(): string | null {
  */
 function createSSHTunnel(localPort: number): Promise<string> {
   return new Promise((resolve, reject) => {
+    const knownHostsPath = join(homedir(), '.mtwsh', 'known_hosts');
     const ssh = spawn('ssh', [
       '-R', `80:localhost:${localPort}`,
       'nokey@localhost.run',
-      '-o', 'StrictHostKeyChecking=no',
-      '-o', 'UserKnownHostsFile=/dev/null',
+      '-o', 'StrictHostKeyChecking=accept-new',
+      '-o', `UserKnownHostsFile=${knownHostsPath}`,
       '-o', 'LogLevel=ERROR',
     ]);
 
@@ -110,50 +200,60 @@ export async function createTunnel(
   port: number,
   ngrokAuthtoken?: string,
   ngrokStaticDomain?: string,
-  forcedMethod?: 'ngrok' | 'ssh' | 'local',
+  forcedMethod?: TunnelMethod,
+  hasTLS?: boolean,
 ): Promise<TunnelResult> {
   // Store config for recreation on tunnel death
-  savedConfig = { port, ngrokAuthtoken, ngrokStaticDomain, forcedMethod };
+  savedConfig = { port, ngrokAuthtoken, ngrokStaticDomain, forcedMethod, hasTLS };
   tunnelDead = false;
 
-  // 1. ngrok — best reliability, optional free-account token
-  if (forcedMethod !== 'ssh' && forcedMethod !== 'local' && ngrokAuthtoken) {
-    try {
-      const ngrokOpts: Parameters<typeof ngrok.forward>[0] = {
-        addr: port,
-        authtoken: ngrokAuthtoken,
-      };
-      if (ngrokStaticDomain) ngrokOpts.domain = ngrokStaticDomain;
-      const listener = await ngrok.forward(ngrokOpts);
-      activeNgrokListener = listener;
-      const url = listener.url();
-      if (url) {
-        currentTunnel = { url, method: 'ngrok' };
-        return currentTunnel;
-      }
-    } catch {
-      // ngrok failed — try SSH
-    }
-  }
+  // ── Explicit method: no fallback chain ──
+  // When TUNNEL= is set, use ONLY that method. Fail hard if it doesn't work.
 
-  // 2. localhost.run via SSH (pre-installed on macOS, no account needed)
-  if (forcedMethod === 'local') {
-    const localIp = getLocalIP();
-    const url = localIp ? `http://${localIp}:${port}` : `http://localhost:${port}`;
-    currentTunnel = { url, method: 'local' };
+  if (forcedMethod === 'ngrok') {
+    if (!ngrokAuthtoken) throw new Error('TUNNEL=ngrok requires NGROK_AUTHTOKEN');
+    const ngrokOpts: Parameters<typeof ngrok.forward>[0] = { addr: port, authtoken: ngrokAuthtoken };
+    if (ngrokStaticDomain) ngrokOpts.domain = ngrokStaticDomain;
+    const listener = await ngrok.forward(ngrokOpts);
+    activeNgrokListener = listener;
+    const url = listener.url();
+    if (!url) throw new Error('ngrok returned no URL');
+    currentTunnel = { url, method: 'ngrok' };
     return currentTunnel;
   }
-  try {
+
+  if (forcedMethod === 'ssh') {
     const url = await createSSHTunnel(port);
     currentTunnel = { url, method: 'ssh' };
     return currentTunnel;
-  } catch {
-    // SSH failed — fall back to local
   }
 
-  // 3. Local network — works on same Wi-Fi, no internet required
+  if (forcedMethod === 'local') {
+    const localIp = getLocalIP();
+    const proto = hasTLS ? 'https' : 'http';
+    const url = localIp ? `${proto}://${localIp}:${port}` : `${proto}://localhost:${port}`;
+    currentTunnel = { url, method: 'local' };
+    return currentTunnel;
+  }
+
+  // ── Default: Tailscale (no fallback) ──
+  // Tailscale is the primary method. If it fails, fall back to local only.
+  try {
+    if (await isTailscaleAvailable()) {
+      const url = await startTailscaleServe(port);
+      currentTunnel = { url, method: 'tailscale' };
+      return currentTunnel;
+    }
+  } catch {
+    // Tailscale serve failed
+  }
+
+  // Fallback to local Wi-Fi if Tailscale is not available
+  console.warn('  Tailscale not available — falling back to local Wi-Fi');
+  console.warn('  Use TUNNEL=ngrok or TUNNEL=ssh for remote access without Tailscale');
   const localIp = getLocalIP();
-  const url = localIp ? `http://${localIp}:${port}` : `http://localhost:${port}`;
+  const proto = hasTLS ? 'https' : 'http';
+  const url = localIp ? `${proto}://${localIp}:${port}` : `${proto}://localhost:${port}`;
   currentTunnel = { url, method: 'local' };
   return currentTunnel;
 }
@@ -181,13 +281,13 @@ export function printAccessInfo(
   const r = '\x1b[0m';
 
   console.log('');
-  console.log(`${o}    ██████╗██╗     ███████╗██╗  ██╗${r}`);
-  console.log(`${o}   ██╔════╝██║     ██╔════╝██║  ██║${r}`);
-  console.log(`${o}   ██║     ██║     ███████╗███████║${r}`);
-  console.log(`${o}   ██║     ██║     ╚════██║██╔══██║${r}`);
-  console.log(`${o}   ╚██████╗███████╗███████║██║  ██║${r}`);
-  console.log(`${o}    ╚═════╝╚══════╝╚══════╝╚═╝  ╚═╝${r}`);
-  console.log(`${dim}              clsh.dev${r}`);
+  console.log(`${o}   ███╗   ███╗████████╗██╗    ██╗███████╗██╗  ██╗${r}`);
+  console.log(`${o}   ████╗ ████║╚══██╔══╝██║    ██║██╔════╝██║  ██║${r}`);
+  console.log(`${o}   ██╔████╔██║   ██║   ██║ █╗ ██║███████╗███████║${r}`);
+  console.log(`${o}   ██║╚██╔╝██║   ██║   ██║███╗██║╚════██║██╔══██║${r}`);
+  console.log(`${o}   ██║ ╚═╝ ██║   ██║   ╚███╔███╔╝███████║██║  ██║${r}`);
+  console.log(`${o}   ╚═╝     ╚═╝   ╚═╝    ╚══╝╚══╝ ╚══════╝╚═╝  ╚═╝${r}`);
+  console.log(`${dim}                mtwsh.dev${r}`);
   console.log('');
 
   qrcode.generate(authUrl, { small: true }, (code: string) => {
@@ -197,7 +297,11 @@ export function printAccessInfo(
     console.log('');
     console.log(`${o}  URL:   ${r}${publicUrl}`);
     console.log(`${o}  Token: ${r}${bootstrapToken}  ${dim}(one-time, expires in 5 min)${r}`);
-    console.log(`${o}  Mode:  ${r}${method === 'ngrok' ? 'remote (ngrok)' : method === 'ssh' ? 'remote (ssh)' : 'local Wi-Fi only'}`);
+    const modeLabel = method === 'tailscale' ? 'tailscale (private network)'
+      : method === 'ngrok' ? 'remote (ngrok)'
+      : method === 'ssh' ? 'remote (ssh)'
+      : 'local Wi-Fi only';
+    console.log(`${o}  Mode:  ${r}${modeLabel}`);
     if (method === 'local') {
       console.log('');
       console.log(`${o}  ⚠  Local mode — phone must be on same Wi-Fi.${r}`);
@@ -217,7 +321,7 @@ export function printAccessInfo(
  */
 async function isTunnelAlive(): Promise<boolean> {
   if (tunnelDead || !currentTunnel) return false;
-  if (currentTunnel.method === 'local') return true;
+  if (currentTunnel.method === 'local' || currentTunnel.method === 'tailscale') return true;
   try {
     const res = await fetch(`${currentTunnel.url}/api/health`, {
       signal: AbortSignal.timeout(5_000),
@@ -239,6 +343,7 @@ async function recreate(): Promise<TunnelResult | null> {
     savedConfig.ngrokAuthtoken,
     savedConfig.ngrokStaticDomain,
     savedConfig.forcedMethod,
+    savedConfig.hasTLS,
   );
 }
 
@@ -310,6 +415,9 @@ export function startTunnelMonitor(
  * Closes any active tunnels (ngrok listener and/or SSH process).
  */
 export async function closeTunnel(): Promise<void> {
+  if (activeTailscaleServe) {
+    await stopTailscaleServe();
+  }
   if (activeNgrokListener) {
     try { await ngrok.disconnect(); } catch { /* ignore */ }
     activeNgrokListener = null;
@@ -318,6 +426,7 @@ export async function closeTunnel(): Promise<void> {
     activeSSHProcess.kill();
     activeSSHProcess = null;
   }
+  currentTunnel = null;
   tunnelDead = false;
 }
 

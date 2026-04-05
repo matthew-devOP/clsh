@@ -3,6 +3,8 @@ import { GridView } from './components/GridView';
 import { TerminalView } from './components/TerminalView';
 import SkinStudio from './components/SkinStudio';
 import { SettingsPanel } from './components/SettingsPanel';
+import { CheatsheetPanel } from './components/CheatsheetPanel';
+import { ClaudeCheatsheetPanel } from './components/ClaudeCheatsheetPanel';
 import { AuthScreen } from './components/AuthScreen';
 import { SplashScreen } from './components/SplashScreen';
 import { LockSetup } from './components/LockSetup';
@@ -17,15 +19,22 @@ import { getBiometricIds, getClientPwdHash } from './lib/lock-screen';
 import type { View } from './lib/types';
 
 export function App() {
-  const { auth, authenticateWithBootstrap, authenticateWithPassword, authenticateWithBiometric, handleUnauthorized } = useAuth();
+  const { auth, authenticateWithBootstrap, authenticateWithPassword, logout, handleUnauthorized } = useAuth();
   const { sessions, wsClient, messageBus, createSession, closeSession, getSessionOutput, setSessionSnapshot, renameSession, status: wsStatus } = useSessionManager(auth, handleUnauthorized);
-  const { skin, setSkin, perKeyColors, setPerKeyColors } = useSkin();
+  const { skin, setSkin, perKeyColors, setPerKeyColors, keyboardVersion, setKeyboardVersion } = useSkin();
   const { nativeKeyboard, setNativeKeyboard } = useNativeKeyboard();
   const { isLocked, needsSetup, biometricAvailable, hasBiometric, unlock, completeLockSetup } = useLockScreen(auth.isAuthenticated);
 
   const [view, setView] = useState<View>('grid');
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [cheatsheetOpen, setCheatsheetOpen] = useState(false);
+  const [claudeCheatsheetOpen, setClaudeCheatsheetOpen] = useState(false);
+
+  // Close panels when lock screen activates (e.g. app switch)
+  useEffect(() => {
+    if (isLocked) { setSettingsOpen(false); setCheatsheetOpen(false); setClaudeCheatsheetOpen(false); }
+  }, [isLocked]);
 
   // Splash screen state — rendered as overlay so hooks always run
   const [splashDone, setSplashDone] = useState(false);
@@ -129,7 +138,6 @@ export function App() {
         auth={auth}
         onBootstrapSubmit={authenticateWithBootstrap}
         onPasswordSubmit={authenticateWithPassword}
-        onBiometricSubmit={authenticateWithBiometric}
       />
     ) : (
       <div className="h-full bg-[#060606]" />
@@ -153,12 +161,18 @@ export function App() {
           skin={skin}
           perKeyColors={perKeyColors}
           nativeKeyboard={nativeKeyboard}
+          keyboardVersion={keyboardVersion}
         />
         {settingsOpen && (
           <SettingsPanel
             onClose={handleCloseSettings}
             onOpenSkinStudio={handleOpenSkinStudio}
+            onOpenCheatsheet={() => setCheatsheetOpen(true)}
+            onOpenClaudeCheatsheet={() => setClaudeCheatsheetOpen(true)}
             sessionCount={sessions.length}
+            onLogout={logout}
+            keyboardVersion={keyboardVersion}
+            onSetKeyboardVersion={setKeyboardVersion}
           />
         )}
       </>
@@ -191,7 +205,12 @@ export function App() {
           <SettingsPanel
             onClose={handleCloseSettings}
             onOpenSkinStudio={handleOpenSkinStudio}
+            onOpenCheatsheet={() => setCheatsheetOpen(true)}
+            onOpenClaudeCheatsheet={() => setClaudeCheatsheetOpen(true)}
             sessionCount={sessions.length}
+            onLogout={logout}
+            keyboardVersion={keyboardVersion}
+            onSetKeyboardVersion={setKeyboardVersion}
           />
         )}
       </>
@@ -201,6 +220,12 @@ export function App() {
   return (
     <>
       {content}
+      {cheatsheetOpen && (
+        <CheatsheetPanel onClose={() => setCheatsheetOpen(false)} />
+      )}
+      {claudeCheatsheetOpen && (
+        <ClaudeCheatsheetPanel onClose={() => setClaudeCheatsheetOpen(false)} />
+      )}
       {isLocked && auth.isAuthenticated && !needsSetup && (
         <LockScreen hasBiometric={hasBiometric} onUnlock={unlock} />
       )}

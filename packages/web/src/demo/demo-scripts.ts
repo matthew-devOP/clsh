@@ -2,7 +2,7 @@
  * Pre-scripted terminal sequences for the shell and tmux panes.
  *
  * These scripts drive the demo mode animation that plays when no
- * backend is reachable, giving visitors a realistic preview of clsh.
+ * backend is reachable, giving visitors a realistic preview of mtwsh.
  */
 
 import type { DemoScript } from './demo-engine';
@@ -185,7 +185,7 @@ export const tmuxScript: DemoScript = {
   steps: [
     // Startup
     { delay: 600, output: TMUX_PROMPT },
-    { delay: 300, type: 'npx clsh-dev', speed: 50 },
+    { delay: 300, type: 'npx mtwsh-dev', speed: 50 },
     {
       delay: 400,
       output: [

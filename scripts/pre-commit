@@ -1,7 +1,7 @@
 #!/bin/sh
 # Pre-commit hook: reject staged .env files to prevent credential leaks
 
-STAGED_ENV=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^\.env|/\.env' || true)
+STAGED_ENV=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^\.env|/\.env' | grep -v '\.example$' || true)
 
 if [ -n "$STAGED_ENV" ]; then
   echo ""
